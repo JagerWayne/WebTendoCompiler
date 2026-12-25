@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { decodeTile, tileBytes, tileColours, type TileFormat } from '../../../shared/tiles';
 import type { RegionId } from '../../../shared/cheatTypes';
-import type { Region, RomHeader, System } from '../api';
+import { isClassic, type ClassicSystem, type Region, type RomHeader, type System } from '../api';
 import { MemoryViewer } from './LiveMemory';
 
 export type Binary = { label: string; data: Uint8Array };
 
 const FORMATS: TileFormat[] = ['2bpp-nes', '2bpp-gb', '4bpp-snes', '4bpp-gba'];
-export const DEFAULT_FORMAT: Record<System, TileFormat> = { nes: '2bpp-nes', gb: '2bpp-gb', gbc: '2bpp-gb', snes: '4bpp-snes', gba: '4bpp-gba' };
+export const DEFAULT_FORMAT: Record<ClassicSystem, TileFormat> = { nes: '2bpp-nes', gb: '2bpp-gb', gbc: '2bpp-gb', snes: '4bpp-snes', gba: '4bpp-gba' };
+/** Tile format for a console. Newer consoles have no tile view, so their value is only a placeholder. */
+export const formatFor = (s: System): TileFormat => (isClassic(s) ? DEFAULT_FORMAT[s] : DEFAULT_FORMAT.nes);
 function Pager({ page, pages, onPage }: { page: number; pages: number; onPage: (p: number) => void }) {
   return (
     <div className="flex items-center gap-2 text-xs text-muted">

@@ -4,14 +4,14 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } fro
 import { join, resolve, sep } from 'node:path';
 import { inflateRawSync } from 'node:zlib';
 import { parseCheats } from '../shared/cheatFiles';
-import { ROOT, SYSTEMS, type System } from './common';
+import { CLASSIC, ROOT, type ClassicSystem } from './common';
 
 const DIR = process.env.WT_CHEATS_DIR ?? join(ROOT, 'cheats');
 const SOURCES = [
   'https://buildbot.libretro.com/assets/frontend/cheats.zip',
   'https://github.com/libretro/libretro-database/archive/refs/heads/master.zip',
 ];
-const FOLDERS: Record<string, System> = {
+const FOLDERS: Record<string, ClassicSystem> = {
   'Nintendo - Nintendo Entertainment System': 'nes',
   'Nintendo - Super Nintendo Entertainment System': 'snes',
   'Nintendo - Game Boy': 'gb',
@@ -21,7 +21,7 @@ const FOLDERS: Record<string, System> = {
 const PAGE = 50;
 const MAX_CHT = 2 << 20;
 
-export type Game = { console: System; title: string; norm: string; region: string; path: string };
+export type Game = { console: ClassicSystem; title: string; norm: string; region: string; path: string };
 type Index = { updatedAt: string; bytes: number; games: Game[] };
 export type Progress = (phase: 'download' | 'extract' | 'index', received: number, total: number) => void;
 
@@ -35,7 +35,7 @@ export const normalize = (s: string) =>
 
 const REGION = /\(([^()]*\b(?:USA|Europe|Japan|World|Asia|Australia|Brazil|Canada|China|France|Germany|Italy|Korea|Netherlands|Spain|Sweden|Taiwan|UK)\b[^()]*)\)/i;
 
-function describe(console: System, file: string): Game {
+function describe(console: ClassicSystem, file: string): Game {
   const name = file.slice(0, -4);
   const region = name.match(REGION);
   const title = (region ? name.replace(region[0], '') : name).replace(/\s+/g, ' ').trim();
@@ -44,7 +44,7 @@ function describe(console: System, file: string): Game {
 
 // ---- zip ----
 /** Which console and file name a zip entry belongs to; null for anything else, including path tricks. */
-export function wanted(entry: string): { console: System; file: string } | null {
+export function wanted(entry: string): { console: ClassicSystem; file: string } | null {
   const parts = entry.replace(/^[^/]+\/cht\//, '').split('/');
   if (parts.length !== 2) return null;
   const [folder, file] = parts;
@@ -69,7 +69,7 @@ export async function extract(zip: string, dest: string, signal?: AbortSignal, o
   if (count === 0xffff) throw new Error('Zip64 archives are not supported');
   const dir = await read(tail.readUInt32LE(end + 16), tail.readUInt32LE(end + 12));
 
-  const picked: { console: System; file: string; method: number; size: number; offset: number }[] = [];
+  const picked: { console: ClassicSystem; file: string; method: number; size: number; offset: number }[] = [];
   for (let p = 0, i = 0; i < count && p + 46 <= dir.length; i++) {
     if (dir.readUInt32LE(p) !== 0x02014b50) throw new Error('The zip file is corrupt');
     const [n, extra, comment] = [dir.readUInt16LE(p + 28), dir.readUInt16LE(p + 30), dir.readUInt16LE(p + 32)];
@@ -80,7 +80,7 @@ export async function extract(zip: string, dest: string, signal?: AbortSignal, o
   }
   if (!picked.length) throw new Error('The archive has no cheat files for these consoles');
 
-  for (const c of SYSTEMS) mkdirSync(join(dest, c), { recursive: true });
+  for (const c of CLASSIC) mkdirSync(join(dest, c), { recursive: true });
   const games: Game[] = [];
   let bytes = 0;
   for (const [i, e] of picked.entries()) {
@@ -161,7 +161,7 @@ export async function install(force: boolean, signal?: AbortSignal, onProgress?:
     onProgress?.('index', 0, index!.games.length);
     await Bun.write(join(stage, 'index.json'), JSON.stringify(index));
     mkdirSync(old);
-    for (const name of [...SYSTEMS, 'index.json']) {
+    for (const name of [...CLASSIC, 'index.json']) {
       if (existsSync(join(DIR, name))) renameSync(join(DIR, name), join(old, name));
       renameSync(join(stage, name), join(DIR, name));
     }
@@ -174,7 +174,7 @@ export async function install(force: boolean, signal?: AbortSignal, onProgress?:
 
 /** Removes only what install() created. */
 export function remove() {
-  for (const name of ['index.json', ...SYSTEMS, '.download.zip', '.staging', '.old']) drop(join(DIR, name));
+  for (const name of ['index.json', ...CLASSIC, '.download.zip', '.staging', '.old']) drop(join(DIR, name));
   cache = null;
 }
 
@@ -230,7 +230,7 @@ const publicGame = ({ console, title, region, path }: Game) => ({ console, title
 
 function status() {
   const index = loadIndex();
-  const counts = Object.fromEntries(SYSTEMS.map((s) => [s, 0])) as Record<System, number>;
+  const counts = Object.fromEntries(CLASSIC.map((s) => [s, 0])) as Record<ClassicSystem, number>;
   for (const g of index?.games ?? []) counts[g.console]++;
   return { installed: !!index, updatedAt: index?.updatedAt, counts, bytes: index?.bytes ?? 0 };
 }
@@ -255,7 +255,7 @@ function streamDownload(req: Request, force: boolean): Response {
 }
 
 function readCheatFile(console: string, path: string): Response {
-  const system = SYSTEMS.find((s) => s === console);
+  const system = CLASSIC.find((s) => s === console);
   // Only names the index lists, and they must still resolve inside their console folder.
   const game = system && loadIndex()?.games.find((g) => g.console === system && g.path === path);
   if (!system || !game) return fail('No such cheat file', 404);
@@ -305,5 +305,5 @@ if (import.meta.main) {
     else if (p === 'extract' && received === total) console.log(`  ${total} cheat files`);
   });
   const s = status();
-  console.log(`Cheats: ${SYSTEMS.map((c) => `${c} ${s.counts[c]}`).join(', ')} (${(s.bytes / 1e6).toFixed(1)} MB)`);
+  console.log(`Cheats: ${CLASSIC.map((c) => `${c} ${s.counts[c]}`).join(', ')} (${(s.bytes / 1e6).toFixed(1)} MB)`);
 }

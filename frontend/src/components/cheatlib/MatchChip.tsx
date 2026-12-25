@@ -1,10 +1,10 @@
 import { Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CheatEntry } from '../../../../shared/cheatTypes';
-import { api, type System } from '../../api';
+import { api, type ClassicSystem } from '../../api';
 import { loadFile, useLibrary, type Found } from './store';
 
-type Props = { system: System; romName?: string; onLoad: (entries: CheatEntry[]) => void };
+type Props = { system: ClassicSystem; romName?: string; onLoad: (entries: CheatEntry[]) => void };
 
 // Kept outside the component so a dismissed or loaded suggestion stays gone after the panel remounts.
 const handled = new Set<string>();

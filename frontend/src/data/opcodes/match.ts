@@ -1,12 +1,16 @@
 // Pure line parser and addressing-mode matcher. No editor or React code here.
-import type { System } from '../../api';
+import { PLATFORMS, type System } from '../../../../shared/platforms';
 import { DIRECTIVES } from './directives';
 import type { CpuSet, Form, Op } from './types';
 
 export type Parsed = { mnemonic: string; from: number; to: number; end: number; operands: string[] };
 export type Match = { op: Op; matched: number[]; note?: string; directive: boolean };
 
-export const toolchain = (system: System) => (system === 'gba' ? 'gas' : system === 'gb' || system === 'gbc' ? 'rgbds' : 'ca65');
+/** Which assembler's directive list applies: ca65 for the 6502 family, RGBDS for SM83, GNU as for the rest. */
+export const toolchain = (system: System) => {
+  const mode = PLATFORMS[system].syntaxMode;
+  return mode === 'sm83' ? 'rgbds' : mode === '6502' || mode === '65816' ? 'ca65' : 'gas';
+};
 
 /** Blanks out comments and string contents, keeping every column where it was. */
 function clean(line: string, system: System): string {
@@ -21,8 +25,11 @@ function clean(line: string, system: System): string {
       continue;
     }
     if (c === '"') { quote = c; continue; }
-    const comment = system === 'gba'
+    const mode = PLATFORMS[system].syntaxMode;
+    const comment = mode === 'arm'
       ? c === '@' || (c === '/' && (line[i + 1] === '/' || line[i + 1] === '*'))
+      : mode === 'mips' || mode === 'v810' || mode === 'ppc' ? c === '#'
+      : mode === 'aarch64' ? c === '/' && line[i + 1] === '/'
       : c === ';' || (c === '/' && line[i + 1] === '/');
     if (comment) return out.slice(0, i).join('');
   }
@@ -57,7 +64,7 @@ export function parseLine(line: string, system: System): Parsed | null {
   const word = rest.match(/^\.?[A-Za-z_][\w.]*/)?.[0];
   if (!word) return null;
   // RGBDS local labels may omit the colon.
-  if (system !== 'gba' && toolchain(system) === 'rgbds' && word.startsWith('.')) return null;
+  if (toolchain(system) === 'rgbds' && word.startsWith('.')) return null;
   return {
     mnemonic: word.toLowerCase(), from, to: from + word.length, end: code.trimEnd().length,
     operands: splitOperands(rest.slice(word.length)),
@@ -221,10 +228,13 @@ export function lookup(set: CpuSet, system: System, parsed: Parsed, before: stri
   const directive = DIRECTIVES[tool].get(parsed.mnemonic);
   if (directive) return { op: directive, matched: [], directive: true };
   // ".n" and ".w" only force the Thumb encoding width.
-  const op = set.ops.get(system === 'gba' ? parsed.mnemonic.replace(/\.[nw]$/, '') : parsed.mnemonic);
+  const mode = PLATFORMS[system].syntaxMode;
+  const op = set.ops.get(mode === 'arm' ? parsed.mnemonic.replace(/\.[nw]$/, '') : parsed.mnemonic);
   if (!op) return null;
-  if (system === 'gb' || system === 'gbc') return { op, matched: matchSm83(op, parsed), directive: false };
-  if (system === 'gba') return { op, ...matchArm(op, parsed, before), directive: false };
+  if (mode === 'sm83') return { op, matched: matchSm83(op, parsed), directive: false };
+  if (mode === 'arm') return { op, ...matchArm(op, parsed, before), directive: false };
+  // No operand matcher yet for these CPUs: show the first encoding.
+  if (mode !== '6502' && mode !== '65816') return { op, matched: op.forms.length ? [0] : [], note: 'Encoding shown is the first listed', directive: false };
   const r = match65(op, parsed, all, system === 'snes');
   const usesWidth = system === 'snes' && r.matched.some((i) => /[MX]/.test(op.forms[i].bytes + op.forms[i].cycles));
   return { op, matched: r.matched, note: [r.note, usesWidth ? widths(before) : ''].filter(Boolean).join('. ') || undefined, directive: false };

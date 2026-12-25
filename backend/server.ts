@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { BUILDS, installed, PROJECTS, ROOT, safeJoin, SYSTEMS, TOOLS, type Log, type System } from './common';
+import { BUILDS, installed, isClassic, PROJECTS, ROOT, safeJoin, SYSTEMS, TOOLS, type Log, type System } from './common';
+import { PLATFORMS } from '../shared/platforms';
 import { compile, type CompileRequest } from './compile';
 import { cheatsApi } from './cheatdb';
 import { decompile, parseRom } from './decompile';
@@ -9,6 +10,7 @@ import { mcpProxy } from './romdev/proxy';
 import { romdevApi, start as startRomdev } from './romdev/manager';
 import { updatesApi } from './updates';
 import { createLan, HOSTNAME } from './lan';
+import { launcherApi } from './launcher';
 import { pseudocodeApi } from './pseudocode';
 
 const PORT = Number(process.env.PORT ?? 4747);
@@ -75,14 +77,31 @@ const projectDir = (name: string) => {
   return safeJoin(PROJECTS, name);
 };
 
+/** The system a project declares, or undefined when it has none or the name is unknown. */
+function projectSystem(id: unknown): System | undefined {
+  if (typeof id !== 'string') return undefined;
+  try {
+    const s = JSON.parse(readFileSync(join(projectDir(id), 'project.json'), 'utf8')).system;
+    return SYSTEMS.includes(s) ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function createProject(name: string, system: System, toolchain?: string): string {
   const dir = projectDir(name);
   if (!SYSTEMS.includes(system)) throw new Error('Unknown system');
   if (existsSync(dir)) throw new Error(`A project named ${name} already exists`);
+  // GBDK (C) is the only toolchain for pocket and megaduck; GB and GBC use it when asked. Its starter is the last entry.
+  const gbdk = PLATFORMS[system].tool === 'gbdk' || (toolchain === 'gbdk' && (system === 'gb' || system === 'gbc'));
+  const template = join(ROOT, 'templates', PLATFORMS[system].starterTemplates.at(gbdk ? -1 : 0)!);
+  if (!existsSync(template)) throw new Error(`There is no starter project for ${PLATFORMS[system].label} yet`);
   mkdirSync(dir, { recursive: true });
-  const gbdk = toolchain === 'gbdk' && (system === 'gb' || system === 'gbc');
-  const template = join(ROOT, 'templates', gbdk ? `${system}-c` : system);
-  for (const f of listFiles(template)) writeFileSync(join(dir, f.name), readFileSync(join(template, f.name)));
+  for (const f of listFiles(template)) {
+    const to = join(dir, f.name);
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(join(template, f.name)));
+  }
   writeFileSync(join(dir, 'project.json'), JSON.stringify(gbdk ? { system, toolchain: 'gbdk' } : { system }, null, 2));
   return name;
 }
@@ -166,7 +185,13 @@ async function api(req: Request, url: URL, isLocal: boolean): Promise<Response> 
     }
   }
 
-  if (a === 'cheats') return (await cheatsApi(req, url, b)) ?? fail('Not found', 404);
+  if (a === 'launcher') return (await launcherApi(req, url, b, isLocal)) ?? fail('Not found', 404);
+
+  if (a === 'cheats') {
+    const c = url.searchParams.get('console');
+    if (c && !isClassic(c)) return fail('Cheats are only available for NES, SNES, GB, GBC and GBA');
+    return (await cheatsApi(req, url, b)) ?? fail('Not found', 404);
+  }
 
   if (a === 'mcp' && b === 'romdev') {
     // Starts romdev on first use, and never forwards to some other program holding its port.
@@ -190,18 +215,28 @@ async function api(req: Request, url: URL, isLocal: boolean): Promise<Response> 
       const r = await compile({ ...body, projectDir: dir }, log);
       if (!r.ok) return r;
       let header;
-      try { header = parseRom(readFileSync(join(BUILDS, r.jobId, r.rom!)), r.rom!); } catch { /* inspector shows none */ }
+      // parseRom only knows the classic headers; a new system's binary could match one by accident.
+      if (isClassic(body.system)) try { header = parseRom(readFileSync(join(BUILDS, r.jobId, r.rom!)), r.rom!); } catch { /* inspector shows none */ }
       return { ...r, header, url: `/builds/${r.jobId}/${r.rom}` };
     });
   }
 
-  if (a === 'decompile' && b) return (await pseudocodeApi(req, url, b)) ?? fail('Not found', 404);
+  if (a === 'decompile' && b) {
+    const id = m === 'GET' ? url.searchParams.get('projectId') : (await req.clone().json().catch(() => ({})) as { projectId?: unknown }).projectId;
+    const sys = projectSystem(id);
+    if (sys && !isClassic(sys)) return fail(`Pseudocode is only for NES, SNES, GB, GBC and GBA, not ${PLATFORMS[sys].label}`);
+    return (await pseudocodeApi(req, url, b)) ?? fail('Not found', 404);
+  }
 
   if (a === 'decompile' && m === 'POST') {
     const form = await req.formData();
     const upload = form.get('rom');
     if (!(upload instanceof File)) return fail('Attach a ROM file');
     if (upload.size > MAX_ROM) return fail('ROM is larger than 64 MB');
+    // .bin is left to parseRom: a classic ROM can carry that name.
+    const ext = upload.name.split('.').pop()!.toLowerCase();
+    const other = SYSTEMS.find((s) => !isClassic(s) && ext !== 'bin' && PLATFORMS[s].outputExtensions.includes(ext));
+    if (other) return fail(`ROM import is only for NES, SNES, GB, GBC and GBA, not ${PLATFORMS[other].label}`);
     const rom = new Uint8Array(await upload.arrayBuffer());
     return stream('decompile', (log) => decompile(rom, upload.name, log));
   }

@@ -1,5 +1,5 @@
 // The only way the app lets an agent reach romdev: an allowlist in front of its /mcp route.
-// Every call is checked before it is forwarded: five consoles, paths inside projects/, no host code execution.
+// Every call is checked before it is forwarded: the consoles in CONSOLES, paths inside projects/, no host code execution.
 // Auth is lan.ts's job; romdev's other routes (/tool, /log, docs) are deliberately not proxied.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
@@ -30,14 +30,14 @@ const DENIED_ARGS: Record<string, string[]> = {
 
 /** Ids romdev knows besides ours. Only used to tidy listings and spot foreign ids; calls are judged by the allowlist. */
 const FOREIGN = new Set(
-  'atari2600 atari7800 atari5200 atari800 lynx sms gg genesis megadrive md c64 pce msx msx2 gametank pico8 pico-8 sync32 n64 ps1 psx ps2 psp dreamcast dc saturn nds dos amiga mac wasm wasmcart'.split(' '),
+  'atari2600 atari7800 atari5200 atari800 lynx sms gg genesis megadrive md c64 pce msx msx2 gametank pico8 pico-8 sync32 ps1 psx ps2 psp dreamcast dc saturn nds dos amiga mac wasm wasmcart'.split(' '),
 );
 const PLATFORM_KEYS = new Set(['platform', 'targetPlatform', 'sourcePlatform', 'asPlatform']);
-const CORES = new Set(['fceumm', 'snes9x', 'bsnes', 'gambatte', 'mgba']);
+const CORES = new Set(['fceumm', 'snes9x', 'bsnes', 'gambatte', 'mgba', 'parallel_n64']);
 const AUDIO_TARGETS = new Set(['famitone', 'brr', 'spc', 'maxmod', 'gb', 'gbc']);
 // Which console a ROM file is for; gb and gbc share a core and each loads the other's extension.
-const ROM_FOR: Record<string, System[]> = { nes: ['nes'], sfc: ['snes'], smc: ['snes'], gb: ['gb', 'gbc'], gbc: ['gb', 'gbc'], gba: ['gba'] };
-const FOREIGN_EXT = /\.(md|gen|smd|sms|gg|a26|a52|a78|z64|n64|v64|iso|cue|chd|pbp|cdi|gdi|nds|p8|p8\.png|d64|t64|crt|prg|pce|lnx|mx1|mx2|gtr|s32|wasm|wasc)$/i;
+const ROM_FOR: Record<string, System[]> = { nes: ['nes'], sfc: ['snes'], smc: ['snes'], gb: ['gb', 'gbc'], gbc: ['gb', 'gbc'], gba: ['gba'], z64: ['n64'], n64: ['n64'], v64: ['n64'] };
+const FOREIGN_EXT = /\.(md|gen|smd|sms|gg|a26|a52|a78|iso|cue|chd|pbp|cdi|gdi|nds|p8|p8\.png|d64|t64|crt|prg|pce|lnx|mx1|mx2|gtr|s32|wasm|wasc)$/i;
 const ROM_TOOLS = new Set(['loadMedia', 'disasm', 'cart', 'romPatch', 'tiles', 'memory', 'symbols', 'text', 'importArt', 'frame']);
 const ROM_KEYS = /^(path|romPath|sourceRom|reference|input|output)$/;
 
@@ -134,7 +134,7 @@ function walk(tool: string, key: string, value: unknown, lock: Lock, inPath: boo
     if (romKey && FOREIGN_EXT.test(value)) deny(`.${ext} files are not for a supported console`);
     if (romKey && ROM_FOR[ext] && lock && !ROM_FOR[ext].includes(lock.system)) deny(`.${ext} ROMs do not match this ${lock.system} project`);
     if ((tool === 'loadMedia' && key === 'path') || /^(romPath|sourceRom)$/.test(key)) {
-      if (!ROM_FOR[ext]) deny(`"${basename(value)}" is not a NES, SNES, GB, GBC or GBA ROM`);
+      if (!ROM_FOR[ext]) deny(`"${basename(value)}" is not a ROM for a supported console (${CONSOLES.join(', ')})`);
     }
   } else if (/^([\\/~]|[a-z]:[\\/])/i.test(value)) confine(value, lock);
   else if (/[a-z]:[\\/]|[=\s"']~?[\\/]/i.test(value) && key !== 'name' && key !== 'file') deny(`"${key}" contains a file path`);

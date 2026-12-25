@@ -4,7 +4,10 @@ export type FlagKind = 'compile' | 'link';
 export type FlagProblem = { flag: string; reason: string };
 
 export const toolchainFor = (system: string, projectToolchain?: string): Toolchain =>
-  system === 'nes' || system === 'snes' ? 'ca65' : system === 'gba' ? 'gcc' : projectToolchain === 'gbdk' ? 'gbdk' : 'rgbds';
+  system === 'nes' || system === 'snes' ? 'ca65'
+    : system === 'pocket' || system === 'megaduck' ? 'gbdk'
+    : system === 'gb' || system === 'gbc' ? (projectToolchain === 'gbdk' ? 'gbdk' : 'rgbds')
+    : 'gcc';
 
 export const QUICK_FLAGS: Record<Toolchain, string[]> = {
   ca65: ['-DDEBUG=1', '-g', '-W2'],

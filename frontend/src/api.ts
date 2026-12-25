@@ -1,13 +1,20 @@
-export type System = 'nes' | 'snes' | 'gb' | 'gbc' | 'gba';
-export type Tool = 'nes' | 'snes' | 'gb' | 'gbc' | 'gba' | 'gbdk' | 'decompiler';
-export const SYSTEMS: { id: System; label: string }[] = [
-  { id: 'nes', label: 'NES' }, { id: 'snes', label: 'SNES' }, { id: 'gb', label: 'GB' },
-  { id: 'gbc', label: 'GBC' }, { id: 'gba', label: 'GBA' },
-];
+export { CLASSIC, isClassic, PLATFORMS, ROM_EXT, SYSTEMS } from '../../shared/platforms';
+export type { ClassicSystem, Group, System, ToolId } from '../../shared/platforms';
+import type { System, ToolId } from '../../shared/platforms';
+
+export const GROUPS = ['8/16-bit', 'Handhelds', '3D & Modern'] as const;
+/** The setup.bat switch that installs each toolchain. */
+export const SETUP_FLAG: Record<ToolId, string> = {
+  nes: 'NES', snes: 'SNES', gb: 'GB', gbdk: 'GBDK', gba: 'GBA', n64: 'N64', nds: 'NDS', vb: 'VB',
+  '3ds': '3DS', gc: 'GC', wii: 'Wii', wiiu: 'WiiU', switch: 'Switch',
+};
 
 export type Project = { name: string; system: System };
 export type FileInfo = { name: string; size: number; mtime: number };
-export type Health = { authRequired?: boolean; uptime: number; pid: number; toolchains: Record<Tool, boolean>; active: Record<string, number> };
+export type Health = { authRequired?: boolean; uptime: number; pid: number; toolchains: Record<ToolId | 'decompiler', boolean>; active: Record<string, number> };
+/** A file the build produced for download. `sha256` is hex. */
+export type Artifact = { name: string; size: number; sha256: string };
+export type Launcher = { allowed: boolean; emulators: Partial<Record<System, string>> };
 export type Region = { region: string; used: number; size: number };
 export type RomHeader = { system: System; fields: Record<string, string | number | boolean> };
 export type LogLine = { text: string; stream: 'out' | 'err' | 'cmd' };

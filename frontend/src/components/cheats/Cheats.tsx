@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { RegionId } from '../../../../shared/cheatTypes';
-import type { System } from '../../api';
+import type { ClassicSystem } from '../../api';
 import { engine } from '../../cheats/engine';
 import { openCheats } from '../../cheats/store';
 import { CheatLibrary } from '../cheatlib/CheatLibrary';
@@ -10,7 +10,7 @@ import { Search, type Running } from './Search';
 import { Tools } from './Tools';
 
 type Props = {
-  system: System;
+  system: ClassicSystem;
   project?: string;
   romKey?: string;
   /** ROM filename or project name, used to search the cheat library. */
