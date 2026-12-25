@@ -108,6 +108,19 @@ async function move(from: string, to: string) {
   }
 }
 
+// The DS plugin is normally fetched on first use, but romdev runs offline here. romdev checks its SHA-512.
+export async function addDs(dir: string, log: Log) {
+  const plugins = join(dir, 'node_modules', 'romdevtools', 'src', 'plugins');
+  if (!existsSync(join(plugins, 'install.js'))) return;
+  const env = romdevEnv(dir);
+  delete env.ROMDEV_PLUGIN_OFFLINE;
+  const script = "const { ensureInstalled } = await import('./install.js'); const { pluginFor } = await import('./catalog.js'); await ensureInstalled(pluginFor('nds'));";
+  const proc = Bun.spawn([process.execPath, '-e', script], { cwd: plugins, env, stdout: 'ignore', stderr: 'pipe' });
+  const error = await new Response(proc.stderr).text();
+  if ((await proc.exited) === 0) log('DS plugin is ready');
+  else log(`DS is not available in romdev: ${error.split('\n').find((l) => /error/i.test(l))?.trim() ?? 'download failed'}`, 'err');
+}
+
 /** The download and health steps can be replaced by the self-check. */
 export type InstallSteps = { fetch?: typeof bunInstall; health?: typeof healthCheck };
 
@@ -157,6 +170,7 @@ export async function installRomdev(version: string, log: Log, dir = ROMDEV_DIR,
       }
     };
     await (dir === ROMDEV_DIR ? whileStopped(swap) : swap());
+    await addDs(dir, log); // into home/, which updates keep
     log(`romdevtools ${version} is ready`);
     return version;
   } finally {
@@ -169,6 +183,7 @@ if (import.meta.main) {
   const sameLayout = JSON.stringify(marker?.pruned) === JSON.stringify(PRUNE);
   if (!process.argv.includes('--force') && marker?.version && installedVersion() === marker.version && sameLayout) {
     console.log(`[skip] romdev ${marker.version} already installed`);
+    await addDs(ROMDEV_DIR, (line) => console.log(`  ${line}`));
   } else {
     await installRomdev(ROMDEV_VERSION, (line) => console.log(`  ${line}`));
   }

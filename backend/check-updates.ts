@@ -76,7 +76,7 @@ try {
   check(r.latestVersion === '1.3.0', 'GitHub releases fallback');
 
   check(r.components.some((c) => c.name === 'bun' && c.version === Bun.version), 'components listed');
-  check(r.toolchains.map((t) => t.name).join() === 'GBDK-2020,libdragon,devkitARM,devkitPPC,devkitA64', 'toolchains listed');
+  check(r.toolchains.map((t) => t.name).join() === 'GBDK-2020,libdragon,devkitARM', 'toolchains listed');
 
   const pacmanDb = tarOf({ 'devkitarm-gcc-14.2.0-1/desc': desc('devkitarm-gcc', '14.2.0-1'), 'devkitarm-gcc-14.2.0-1/files': 'x' });
   check(JSON.stringify(parsePacmanDb(pacmanDb)) === '{"devkitarm-gcc":"14.2.0-1"}', 'pacman db: package and version read');
@@ -84,11 +84,11 @@ try {
   const toolchainServer = async (url: string) => {
     if (url.includes('/releases/latest')) return Response.json({ tag_name: 'v4.6.1' });
     if (url.includes('/commits/trunk')) return Response.json({ sha: 'a'.repeat(40) });
-    if (url === dkpDb) return new Response(tarOf({ 'devkitarm-gcc-14.2.0-1/desc': desc('devkitarm-gcc', '14.2.0-1'), 'devkitppc-gcc-15.0.0-1/desc': desc('devkitppc-gcc', '15.0.0-1') }));
+    if (url === dkpDb) return new Response(tarOf({ 'devkitarm-gcc-14.2.0-1/desc': desc('devkitarm-gcc', '14.2.0-1') }));
     throw new Error('not here');
   };
   const lt = await latestToolchains(toolchainServer);
-  check(lt['GBDK-2020'] === '4.6.1' && lt.libdragon === 'a'.repeat(40) && lt.devkitARM === '14.2.0-1' && lt.devkitPPC === '15.0.0-1' && !('devkitA64' in lt), 'toolchain latest versions; missing package left out');
+  check(lt['GBDK-2020'] === '4.6.1' && lt.libdragon === 'a'.repeat(40) && lt.devkitARM === '14.2.0-1', 'toolchain latest versions');
   check(Object.keys(await latestToolchains(offline)).length === 0, 'toolchains offline: none reported, no throw');
 
   // Failed updates: the old copy, and romdev's home folder, must survive every one.

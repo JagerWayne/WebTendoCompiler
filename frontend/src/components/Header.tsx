@@ -1,5 +1,5 @@
 import { Bot, ChevronDown, Download, Gamepad2, Hammer, Play, Power, RefreshCw } from 'lucide-react';
-import { GROUPS, PLATFORMS, SETUP_FLAG, SYSTEMS, isClassic, type Health, type System } from '../api';
+import { GROUPS, PLATFORMS, SETUP_FLAG, SYSTEMS, type Health, type System } from '../api';
 import { LanButton } from './LanModal';
 
 export type Connection = 'online' | 'restarting' | 'stopped' | 'offline';
@@ -68,7 +68,6 @@ function ConsoleSwitcher({ system, health, onSystem }: Pick<Props, 'system' | 'h
 export function Header(p: Props) {
   const [dot, label] = PILL[p.connection];
   const online = p.connection === 'online';
-  const classic = isClassic(p.system);
   return (
     <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-panel px-3 py-2">
       <h1 className="flex items-center gap-2 font-semibold"><Gamepad2 size={18} className="text-accent" /> <span className="max-sm:sr-only">WebTendoCompiler</span></h1>
@@ -86,8 +85,8 @@ export function Header(p: Props) {
           <span className="max-md:sr-only">{label}</span>
         </span>
         <button
-          className="btn px-2" disabled={!online || !classic} aria-label="AI agent (OpenCode)"
-          title={classic ? 'AI agent (OpenCode)' : 'AI agent supports NES, SNES, GB, GBC and GBA only'} onClick={p.onAi}
+          className="btn px-2" disabled={!online} aria-label="AI agent (OpenCode)"
+          title="AI agent (OpenCode)" onClick={p.onAi}
         ><Bot size={14} /></button>
         <LanButton />
         <button className="btn px-2" disabled={!online} aria-label="Restart server" title="Restart server" onClick={() => p.onServer('restart')}><RefreshCw size={14} /></button>

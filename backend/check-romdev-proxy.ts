@@ -49,11 +49,11 @@ try {
   };
 
   if (!live) {
-    for (const p of ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64']) {
+    for (const p of ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64', 'nds']) {
       await allow(`platform ${p}`, call('build', { output: 'rom', platform: p, sourcePath: `${P}/main.c` }));
       await allow(`fork ${p}/platformer`, call('examples', { op: 'fork', example: `${p}/platformer`, name: 'g', path: `${P}/new` }));
     }
-    for (const p of ['nds', 'vb', 'pocket', 'megaduck', 'genesis', 'ps1', 'dreamcast', 'pico-8', 'pico8', 'megadrive', 'GBA']) {
+    for (const p of ['vb', 'pocket', 'megaduck', 'genesis', 'ps1', 'dreamcast', 'pico-8', 'pico8', 'megadrive', 'GBA']) {
       await refuse(`platform ${p}`, call('build', { output: 'rom', platform: p, path: P }));
       await refuse(`fork ${p}/x`, call('examples', { op: 'fork', example: `${p}/x`, name: 'g', path: P }));
     }
@@ -61,7 +61,8 @@ try {
     await refuse('platform inside a JSON string', call('frame', { op: 'step', auto: '{"platform":"ps1"}' }));
     await refuse('importArt source platform', call('importArt', { from: 'rom', sourcePlatform: 'genesis', sourceRom: `${P}/a.nes` }));
     await refuse('recompile', call('disasm', { target: 'recompile', path: `${P}/a.nes` }));
-    await refuse('foreign ROM file', call('disasm', { target: 'rom', path: `${P}/a.nds` }));
+    await refuse('foreign ROM file', call('disasm', { target: 'rom', path: `${P}/a.sms` }));
+    await allow('DS ROM file', call('disasm', { target: 'rom', path: `${P}/a.nds` }));
     await refuse('PS1 disc image', call('disasm', { target: 'rom', path: `${P}/a.cue` }));
     await allow('N64 ROM file', call('disasm', { target: 'rom', path: `${P}/a.z64` }));
     await refuse('N64 ROM in a GBA project', call('loadMedia', { platform: 'gba', path: `${P}/a.z64` }), 'zz-proxy-check');

@@ -1,15 +1,14 @@
 # WebTendoCompiler installer. Downloads portable tools into this folder only:
 # no PATH, registry or AppData changes, and nothing is installed system-wide.
 # Usage: setup.ps1 [platform flags] [-Minimal] [-Cheats] [-Check] [-Force] [-NoFrontend]
-#   Platforms: -NES -SNES -GB -GBDK -GBA -N64 -NDS -VB -3DS -GC -Wii -WiiU -Switch -Pocket -MegaDuck
-#   Extras:    -Decompiler -Romdev -Cheats
+#   Platforms: -NES -SNES -GB -GBDK -GBA -N64 -NDS
+#   Extras:    -Emulators -Decompiler -Romdev -Cheats
 # No platform or extra flag = the full suite. -Minimal = NES, SNES, GB/GBC and GBA only.
 # -Check reports what is installed and changes nothing. -All = full suite plus the cheat database.
 # -Force refreshes romdev and the cheat database.
 param(
-    [switch]$NES, [switch]$SNES, [switch]$GB, [switch]$GBDK, [switch]$GBA, [switch]$N64, [switch]$NDS, [switch]$VB,
-    [Alias('3DS')][switch]$N3DS, [switch]$GC, [switch]$Wii, [switch]$WiiU, [switch]$Switch,
-    [switch]$Pocket, [switch]$MegaDuck, [switch]$Decompiler, [switch]$Romdev, [switch]$Cheats,
+    [switch]$NES, [switch]$SNES, [switch]$GB, [switch]$GBDK, [switch]$GBA, [switch]$N64, [switch]$NDS,
+    [switch]$Emulators, [switch]$Decompiler, [switch]$Romdev, [switch]$Cheats,
     [switch]$Minimal, [switch]$Check, [switch]$Force, [switch]$All, [switch]$NoFrontend
 )
 
@@ -22,14 +21,12 @@ $Msys = Join-Path $Root 'toolchain\devkitpro\msys64'
 $Dkp = 'toolchain\devkitpro\msys64\opt\devkitpro'
 $gh = 'https://github.com'
 
-$picked = $NES -or $SNES -or $GB -or $GBDK -or $GBA -or $N64 -or $NDS -or $VB -or $N3DS -or $GC -or $Wii -or $WiiU -or
-    $Switch -or $Pocket -or $MegaDuck -or $Decompiler -or $Romdev -or $Cheats
+$picked = $NES -or $SNES -or $GB -or $GBDK -or $GBA -or $N64 -or $NDS -or $Emulators -or $Decompiler -or $Romdev -or $Cheats
 if ($Minimal) { $NES = $SNES = $GB = $GBA = $true }
 elseif ($All -or -not $picked) {
-    $NES = $SNES = $GB = $GBDK = $GBA = $N64 = $NDS = $VB = $N3DS = $GC = $Wii = $WiiU = $Switch = $Decompiler = $Romdev = $true
+    $NES = $SNES = $GB = $GBDK = $GBA = $N64 = $NDS = $Emulators = $Decompiler = $Romdev = $true
 }
 if ($All) { $Cheats = $true }
-if ($Pocket -or $MegaDuck) { $GBDK = $true }
 
 # What "installed" means for each tool; also used by -Check and the disk preflight.
 $Markers = [ordered]@{
@@ -39,14 +36,9 @@ $Markers = [ordered]@{
     'GBDK-2020'         = 'toolchain\gb\gbdk\bin\lcc.exe'
     'GBA'               = 'toolchain\gba\bin\arm-none-eabi-gcc.exe'
     'N64 (libdragon)'   = 'toolchain\n64\mips64-elf\lib\libdragon.a'
-    'Virtual Boy'       = 'toolchain\vb\bin\v810-gcc.exe'
     'DS'                = "$Dkp\libnds\lib\libnds9.a"
-    '3DS'               = "$Dkp\libctru\lib\libctru.a"
-    '3DS (.cia)'        = 'toolchain\3ds\makerom.exe'
-    'GameCube'          = "$Dkp\libogc\lib\cube\libogc.a"
-    'Wii'               = "$Dkp\libogc\lib\wii\libogc.a"
-    'Wii U'             = "$Dkp\wut\lib\libwut.a"
-    'Switch'            = "$Dkp\libnx\lib\libnx.a"
+    'ares'              = 'toolchain\emulators\ares\ares.exe'
+    'melonDS'           = 'toolchain\emulators\melonds\melonDS.exe'
     'Decompiler'        = 'toolchain\decompiler\lib\rizin\plugins\core_ghidra.dll'
     'romdev'            = 'toolchain\romdev\installed.json'
 }
@@ -68,7 +60,7 @@ function Test-Tool([string]$Label, [string]$Marker) {
 # Disk preflight for the large SDKs, before anything is downloaded.
 $need = 0
 if ($N64 -and -not (Test-Path "$Root\$($Markers['N64 (libdragon)'])")) { $need += 3 }
-if (($NDS -or $N3DS -or $GC -or $Wii -or $WiiU -or $Switch) -and -not (Test-Path "$Root\$Dkp\tools")) { $need += 4 }
+if ($NDS -and -not (Test-Path "$Root\$Dkp\tools")) { $need += 1 }
 if ($GBA -and -not (Test-Path "$Root\$($Markers['GBA'])")) { $need += 2 }
 if ($need) {
     $free = [math]::Floor((Get-Item $Root).PSDrive.Free / 1GB)
@@ -131,7 +123,7 @@ if (-not (Test-Tool 'Bun 1.5.0' 'runtime\bun\bun.exe')) {
 $ejs = "$Root\runtime\emulatorjs"
 $files = @('loader.js', 'emulator.min.js', 'emulator.min.css', 'localization/en-US.json',
     'compression/extract7z.js', 'compression/extractzip.js', 'compression/libunrar.js', 'compression/libunrar.wasm', 'version.json')
-foreach ($core in 'fceumm', 'snes9x', 'gambatte', 'mgba', 'beetle_vb') {
+foreach ($core in 'fceumm', 'snes9x', 'gambatte', 'mgba') {
     $files += "cores/$core-wasm.data", "cores/$core-legacy-wasm.data", "cores/reports/$core.json"
 }
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path $ejs $_)) })
@@ -188,8 +180,7 @@ if ($GB) {
     }
 }
 
-# Also builds Analogue Pocket and Mega Duck.
-if ($GBDK -and -not (Test-Tool 'GBDK-2020 4.6.0 (GB/GBC C, Pocket, Mega Duck)' $Markers['GBDK-2020'])) {
+if ($GBDK -and -not (Test-Tool 'GBDK-2020 4.6.0 (GB/GBC C)' $Markers['GBDK-2020'])) {
     Install-Zip "$gh/gbdk-2020/gbdk-2020/releases/download/4.6.0/gbdk-win64.zip" 'gbdk.zip' `
         'be247b674b81d990fdf50d1017c86c691833d80f539493b44c6b61af1ad21383' "$Root\toolchain\gb\gbdk" -Strip
 }
@@ -197,27 +188,6 @@ if ($GBDK -and -not (Test-Tool 'GBDK-2020 4.6.0 (GB/GBC C, Pocket, Mega Duck)' $
 if ($GBA -and -not (Test-Tool 'Arm GNU GCC 15.2.1 (GBA, ~320 MB)' $Markers['GBA'])) {
     Install-Zip "$gh/xpack-dev-tools/arm-none-eabi-gcc-xpack/releases/download/v15.2.1-1.1/xpack-arm-none-eabi-gcc-15.2.1-1.1-win32-x64.zip" 'armgcc.zip' `
         'bae6a3d1667697ce750c3b13d6d26d80973ecedc2cc87bf04869e83447fd93ea' "$Root\toolchain\gba" -Strip
-}
-
-# --- Virtual Boy ---
-
-if ($VB -and -not (Test-Tool 'V810 GCC 4.9.4 (Virtual Boy, ~43 MB)' $Markers['Virtual Boy'])) {
-    # VUEngine publishes its Windows build as loose files in a repository; fetch just that folder at a pinned commit.
-    $rev = '1a41edcf31c9d3992aea888bf7d4fe71984d25c4'
-    $tree = Invoke-RestMethod "https://api.github.com/repos/VUEngine/VUEngine-Studio-Tools/git/trees/${rev}?recursive=1"
-    $stage = "$Cache\vb"
-    foreach ($item in $tree.tree | Where-Object { $_.type -eq 'blob' -and $_.path -like 'win/gcc/*' }) {
-        $out = Join-Path $stage $item.path.Substring('win/gcc/'.Length)
-        if (Test-Path $out) { continue }
-        New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
-        $url = "https://raw.githubusercontent.com/VUEngine/VUEngine-Studio-Tools/$rev/" + ($item.path -replace ' ', '%20')
-        & curl.exe -fsSL --retry 3 -o "$out.part" $url
-        if ($LASTEXITCODE -ne 0) { throw "Download failed: $url" }
-        Move-Item "$out.part" $out
-    }
-    if (Test-Path "$Root\toolchain\vb") { Remove-Item -Recurse -Force "$Root\toolchain\vb" }
-    New-Item -ItemType Directory -Force "$Root\toolchain" | Out-Null
-    Move-Item $stage "$Root\toolchain\vb"
 }
 
 # --- MSYS2 + devkitPro (and the host compiler libdragon needs) ---
@@ -234,11 +204,6 @@ function Invoke-Msys([string]$Environment, [string]$Script, [string[]]$ScriptArg
 
 $packages = @()
 if ($NDS -and -not (Test-Tool 'devkitARM + libnds (DS)' $Markers['DS'])) { $packages += 'nds-dev' }
-if ($N3DS -and -not (Test-Tool 'devkitARM + libctru (3DS)' $Markers['3DS'])) { $packages += '3ds-dev' }
-if ($GC -and -not (Test-Tool 'devkitPPC + libogc (GameCube)' $Markers['GameCube'])) { $packages += 'gamecube-dev' }
-if ($Wii -and -not (Test-Tool 'devkitPPC + libogc (Wii)' $Markers['Wii'])) { $packages += 'wii-dev' }
-if ($WiiU -and -not (Test-Tool 'devkitPPC + wut (Wii U)' $Markers['Wii U'])) { $packages += 'wiiu-dev' }
-if ($Switch -and -not (Test-Tool 'devkitA64 + libnx (Switch)' $Markers['Switch'])) { $packages += 'switch-dev' }
 $buildN64 = $N64 -and -not (Test-Tool 'libdragon (N64)' $Markers['N64 (libdragon)'])
 if ($buildN64) { $packages += 'make', 'mingw-w64-ucrt-x86_64-gcc', 'mingw-w64-ucrt-x86_64-make' }
 
@@ -251,13 +216,6 @@ if ($packages.Count) {
     }
     # pacman checks every package against the signing keys and resumes partial downloads.
     Invoke-Msys 'MSYS' "$Root\setup\devkitpro.sh" $packages
-}
-
-if ($N3DS -and -not (Test-Tool 'makerom 0.19.0 (3DS .cia)' $Markers['3DS (.cia)'])) {
-    $zip = Get-Verified "$gh/3DSGuy/Project_CTR/releases/download/makerom-v0.19.0/makerom-v0.19.0-win_x86_64.zip" `
-        'makerom.zip' '88df4455e60556374e202d507f54ee03fac7493ec9554ab853157524b6d69db0'
-    Expand-Into $zip "$Root\toolchain\3ds"
-    Remove-Item $zip
 }
 
 # --- N64: prebuilt MIPS GCC, then libdragon built from a pinned trunk commit ---
@@ -277,6 +235,17 @@ if ($buildN64) {
     Invoke-Msys 'UCRT64' "$Root\setup\libdragon.sh" @("$src\libdragon-$commit", "$Root\toolchain\n64")
     Set-Content -Path "$Root\toolchain\n64\libdragon-commit.txt" -Value $commit -Encoding Ascii -NoNewline
     Remove-Item -Recurse -Force $src, $tar
+}
+
+# --- Desktop emulators, used by "Open in local emulator" ---
+
+if ($Emulators -and -not (Test-Tool 'ares v148 (NES, SNES, GB, GBC, N64; ~65 MB)' $Markers['ares'])) {
+    Install-Zip "$gh/ares-emulator/ares/releases/download/v148/ares-windows-x64.zip" 'ares.zip' `
+        'fa97958e1d359e3fe254353f87b6508f2762a959d7eb264c69965ad002037298' "$Root\toolchain\emulators\ares" -Strip
+}
+if ($Emulators -and -not (Test-Tool 'melonDS 1.1 (DS, ~19 MB)' $Markers['melonDS'])) {
+    Install-Zip "$gh/melonDS-emu/melonDS/releases/download/1.1/melonDS-1.1-windows-x86_64.zip" 'melonds.zip' `
+        '9f3f8a244103be20b5b657af5b0ed1b2a66bb20a7181476a6d294c9a53d4f8c8' "$Root\toolchain\emulators\melonds"
 }
 
 # --- Extras ---

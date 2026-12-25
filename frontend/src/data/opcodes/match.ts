@@ -28,8 +28,7 @@ function clean(line: string, system: System): string {
     const mode = PLATFORMS[system].syntaxMode;
     const comment = mode === 'arm'
       ? c === '@' || (c === '/' && (line[i + 1] === '/' || line[i + 1] === '*'))
-      : mode === 'mips' || mode === 'v810' || mode === 'ppc' ? c === '#'
-      : mode === 'aarch64' ? c === '/' && line[i + 1] === '/'
+      : mode === 'mips' ? c === '#'
       : c === ';' || (c === '/' && line[i + 1] === '/');
     if (comment) return out.slice(0, i).join('');
   }

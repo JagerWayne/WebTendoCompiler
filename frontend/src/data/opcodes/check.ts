@@ -1,13 +1,10 @@
 // Self-check for the RISC datasets: run with `bun run src/data/opcodes/check.ts` from frontend/.
 // Fails if a table row loses a column, a flag string has the wrong width, or an example names another instruction.
 import { set as mips } from './mips';
-import { set as ppc } from './ppc';
-import { set as v810 } from './v810';
-import { set as aarch64 } from './aarch64';
 import type { CpuSet } from './types';
 
 let failures = 0;
-for (const cpu of [mips, v810, ppc, aarch64] as CpuSet[]) {
+for (const cpu of [mips] as CpuSet[]) {
   for (const [name, op] of cpu.ops) {
     const problems: string[] = [];
     if (op.description.trim() === '' || op.operation.trim() === '') problems.push('missing description or operation');

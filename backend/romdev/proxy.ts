@@ -30,14 +30,14 @@ const DENIED_ARGS: Record<string, string[]> = {
 
 /** Ids romdev knows besides ours. Only used to tidy listings and spot foreign ids; calls are judged by the allowlist. */
 const FOREIGN = new Set(
-  'atari2600 atari7800 atari5200 atari800 lynx sms gg genesis megadrive md c64 pce msx msx2 gametank pico8 pico-8 sync32 ps1 psx ps2 psp dreamcast dc saturn nds dos amiga mac wasm wasmcart'.split(' '),
+  'atari2600 atari7800 atari5200 atari800 lynx sms gg genesis megadrive md c64 pce msx msx2 gametank pico8 pico-8 sync32 ps1 psx ps2 psp dreamcast dc saturn dos amiga mac wasm wasmcart'.split(' '),
 );
 const PLATFORM_KEYS = new Set(['platform', 'targetPlatform', 'sourcePlatform', 'asPlatform']);
-const CORES = new Set(['fceumm', 'snes9x', 'bsnes', 'gambatte', 'mgba', 'parallel_n64']);
+const CORES = new Set(['fceumm', 'snes9x', 'bsnes', 'gambatte', 'mgba', 'parallel_n64', 'melonds']);
 const AUDIO_TARGETS = new Set(['famitone', 'brr', 'spc', 'maxmod', 'gb', 'gbc']);
 // Which console a ROM file is for; gb and gbc share a core and each loads the other's extension.
-const ROM_FOR: Record<string, System[]> = { nes: ['nes'], sfc: ['snes'], smc: ['snes'], gb: ['gb', 'gbc'], gbc: ['gb', 'gbc'], gba: ['gba'], z64: ['n64'], n64: ['n64'], v64: ['n64'] };
-const FOREIGN_EXT = /\.(md|gen|smd|sms|gg|a26|a52|a78|iso|cue|chd|pbp|cdi|gdi|nds|p8|p8\.png|d64|t64|crt|prg|pce|lnx|mx1|mx2|gtr|s32|wasm|wasc)$/i;
+const ROM_FOR: Record<string, System[]> = { nes: ['nes'], sfc: ['snes'], smc: ['snes'], gb: ['gb', 'gbc'], gbc: ['gb', 'gbc'], gba: ['gba'], z64: ['n64'], n64: ['n64'], v64: ['n64'], nds: ['nds'] };
+const FOREIGN_EXT = /\.(md|gen|smd|sms|gg|a26|a52|a78|iso|cue|chd|pbp|cdi|gdi|p8|p8\.png|d64|t64|crt|prg|pce|lnx|mx1|mx2|gtr|s32|wasm|wasc)$/i;
 const ROM_TOOLS = new Set(['loadMedia', 'disasm', 'cart', 'romPatch', 'tiles', 'memory', 'symbols', 'text', 'importArt', 'frame']);
 const ROM_KEYS = /^(path|romPath|sourceRom|reference|input|output)$/;
 

@@ -9,9 +9,6 @@ const LOADERS: Partial<Record<SyntaxMode, () => Promise<{ set: CpuSet }>>> = {
   sm83: () => import('./sm83'),
   arm: () => import('./arm7tdmi'),
   mips: () => import('./mips'),
-  v810: () => import('./v810'),
-  ppc: () => import('./ppc'),
-  aarch64: () => import('./aarch64'),
 };
 
 export const loadCpu = async (system: System): Promise<CpuSet | null> => (await LOADERS[PLATFORMS[system].syntaxMode]?.())?.set ?? null;

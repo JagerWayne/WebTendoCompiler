@@ -52,7 +52,8 @@ const mainFile = (files: FileInfo[]) =>
   ?? files.find((f) => /^text_.*\.s$/.test(f.name))?.name ?? files.find((f) => !isBinary(f.name))?.name;
 
 export function App() {
-  const [system, setSystem] = useStored<System>('wt.system', 'nes');
+  const [saved, setSystem] = useStored<System>('wt.system', 'nes');
+  const system: System = saved in PLATFORMS ? saved : 'nes'; // a console that was since removed
   const [advanced, setAdvanced] = useStored('wt.advanced', false);
   const [left, setLeft] = useStored('wt.left', 230);
   const [right, setRight] = useStored('wt.right', 440);
@@ -460,10 +461,10 @@ export function App() {
         </div>
       )}
 
-      {ai && classic && (
+      {ai && (
         <Suspense fallback={null}>
           <AiPanel
-            system={classic} project={project?.name} onClose={() => setAi(false)}
+            system={system} project={project?.name} onClose={() => setAi(false)}
             onCreated={safe(async (name: string) => {
               const created = (await refreshProjects()).find((p) => p.name === name);
               if (created) await openProject(created);

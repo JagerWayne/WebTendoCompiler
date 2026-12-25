@@ -17,7 +17,7 @@ const CACHE = join(BUILDS, 'update-cache.json');
 const MAX_AGE = 6 * 3600_000;
 
 // Toolchain name -> the pacman package whose installed folder and database entry give its version.
-const DEVKIT = { devkitARM: 'devkitarm-gcc', devkitPPC: 'devkitppc-gcc', devkitA64: 'devkita64-gcc' } as const;
+const DEVKIT = { devkitARM: 'devkitarm-gcc' } as const;
 const TOOLCHAIN_NAMES = ['GBDK-2020', 'libdragon', ...Object.keys(DEVKIT)];
 const DEVKITPRO_LOCAL = join(ROOT, 'toolchain', 'devkitpro', 'msys64', 'var', 'lib', 'pacman', 'local');
 const LIBDRAGON_COMMIT = join(ROOT, 'toolchain', 'n64', 'libdragon-commit.txt');

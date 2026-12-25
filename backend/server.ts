@@ -92,8 +92,8 @@ function createProject(name: string, system: System, toolchain?: string): string
   const dir = projectDir(name);
   if (!SYSTEMS.includes(system)) throw new Error('Unknown system');
   if (existsSync(dir)) throw new Error(`A project named ${name} already exists`);
-  // GBDK (C) is the only toolchain for pocket and megaduck; GB and GBC use it when asked. Its starter is the last entry.
-  const gbdk = PLATFORMS[system].tool === 'gbdk' || (toolchain === 'gbdk' && (system === 'gb' || system === 'gbc'));
+  // GB and GBC use GBDK (C) when asked. Its starter is the last entry.
+  const gbdk = toolchain === 'gbdk' && (system === 'gb' || system === 'gbc');
   const template = join(ROOT, 'templates', PLATFORMS[system].starterTemplates.at(gbdk ? -1 : 0)!);
   if (!existsSync(template)) throw new Error(`There is no starter project for ${PLATFORMS[system].label} yet`);
   mkdirSync(dir, { recursive: true });

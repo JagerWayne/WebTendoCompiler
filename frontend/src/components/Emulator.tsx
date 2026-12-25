@@ -11,9 +11,9 @@ type EmulatorWindow = Window & { EJS_emulator?: { gameManager?: { simulateInput(
 
 // libretro joypad indexes, as EmulatorJS's own control schemes use them (checked against its source).
 const B = 0, Y = 1, SELECT = 2, START = 3, UP = 4, DOWN = 5, LEFT = 6, RIGHT = 7, A = 8, X = 9, L = 10, R = 11, Z = 12;
-// N64 C buttons, and the Virtual Boy right d-pad. Analog zones: 16 right, 17 left, 18 down, 19 up.
+// N64 C buttons. Analog zones: 16 right, 17 left, 18 down, 19 up.
+const RPAD_RIGHT = 16, RPAD_LEFT = 17, RPAD_DOWN = 18, RPAD_UP = 19; // the N64 stick
 const C_UP = 23, C_DOWN = 22, C_LEFT = 21, C_RIGHT = 20;
-const RPAD_RIGHT = 16, RPAD_LEFT = 17, RPAD_DOWN = 18, RPAD_UP = 19;
 const ANALOG_MAX = 32767;
 const isAnalog = (id: number) => id >= 16;
 
@@ -124,29 +124,6 @@ function Controls({ system, press, setInput }: { system: System; press: Press; s
     );
   }
 
-  if (system === 'vb') {
-    return (
-      <>
-        <div className="flex flex-col gap-1">
-          <Pad id={L} label="L" press={press} />
-          {dpad('', UP, DOWN, LEFT, RIGHT, 'Left D-pad')}
-        </div>
-        <div className="flex flex-col items-center gap-1">
-          <Pad id={SELECT} label="Select" press={press} className="h-8 text-xs" />
-          <Pad id={START} label="Start" press={press} className="h-8 text-xs" />
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <Pad id={R} label="R" press={press} />
-          {dpad('', RPAD_UP, RPAD_DOWN, RPAD_LEFT, RPAD_RIGHT, 'Right D-pad')}
-          <div className="flex gap-1">
-            <Pad id={B} label="B" press={press} className="rounded-full" />
-            <Pad id={A} label="A" press={press} className="rounded-full" />
-          </div>
-        </div>
-      </>
-    );
-  }
-
   // NES, SNES, Game Boy family, GBA, DS: D-pad left, Start and Select centre, face buttons right.
   const shoulders = system === 'snes' || system === 'gba' || system === 'nds';
   const xy = system === 'snes' || system === 'nds';
@@ -218,7 +195,6 @@ type Props = {
 export function Emulator({ rom, run, onPlay, onStop, built, launcher, onOpen }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [touch, setTouch] = useState(() => matchMedia('(pointer: coarse), (max-width: 1023px)').matches);
-  const [grey, setGrey] = useState(false);
   const setInput = (id: number, value: number) =>
     (frame.current?.contentWindow as EmulatorWindow | null)?.EJS_emulator?.gameManager?.simulateInput(0, id, value);
   const press: Press = (id, v) => setInput(id, v ? (isAnalog(id) ? ANALOG_MAX : 1) : 0);
@@ -229,9 +205,6 @@ export function Emulator({ rom, run, onPlay, onStop, built, launcher, onOpen }: 
       <div className="panel-title">
         <span className="truncate">{rom ? rom.label : 'Emulator'}</span>
         <span className="flex gap-1">
-          {rom?.system === 'vb' && (
-            <button className="btn px-2 py-0.5 text-xs" aria-pressed={grey} onClick={() => setGrey(!grey)}>{grey ? 'Grey' : 'Red'}</button>
-          )}
           <button className="btn px-2 py-0.5" aria-pressed={touch} aria-label="Touch controls" title="Touch controls" onClick={() => setTouch(!touch)}><Gamepad2 size={14} /></button>
           <button className="btn px-2 py-0.5" disabled={!rom} aria-label="Restart game" title="Restart game" onClick={onPlay}><RotateCcw size={14} /></button>
           <button className="btn px-2 py-0.5" disabled={!rom || !run} aria-label="Fullscreen" title="Fullscreen" onClick={() => frame.current?.requestFullscreen()}><Maximize size={14} /></button>
@@ -245,7 +218,7 @@ export function Emulator({ rom, run, onPlay, onStop, built, launcher, onOpen }: 
             key={run}
             ref={(el) => { frame.current = el; if (isClassic(rom.system)) setLiveSource(el, rom.system); }}
             title={`${PLATFORMS[rom.system].label} emulator`}
-            className={`absolute inset-0 h-full w-full border-0 ${grey ? 'grayscale' : ''}`}
+            className={`absolute inset-0 h-full w-full border-0`}
             allow="autoplay; fullscreen; gamepad"
             src={`/player.html?core=${core}&rom=${encodeURIComponent(rom.url)}`}
             onLoad={() => frame.current?.contentWindow?.focus()}
@@ -262,9 +235,6 @@ export function Emulator({ rom, run, onPlay, onStop, built, launcher, onOpen }: 
           </div>
         )}
       </div>
-      {(rom?.system === 'megaduck' || rom?.system === 'pocket') && run > 0 && (
-        <p role="note" className="border-t border-line px-2 py-1 text-xs text-warn">Game Boy preview, not an emulator of the {PLATFORMS[rom.system].label}.</p>
-      )}
       {rom && run > 0 && core && touch && (
         <div className="flex shrink-0 flex-wrap items-end justify-between gap-2 border-t border-line p-2" aria-label="On-screen controller" role="group">
           <Controls system={rom.system} press={press} setInput={setInput} />

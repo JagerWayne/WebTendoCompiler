@@ -5,8 +5,8 @@ import { ROOT, type System } from '../common';
 export const ROMDEV_DIR = join(ROOT, 'toolchain', 'romdev');
 export const ROMDEV_VERSION = '0.182.0'; // verified with the five classic consoles after pruning
 export const ROMDEV_PORT = Number(process.env.ROMDEV_PORT ?? 7331);
-/** Consoles the MCP proxy allows. romdev 0.182.0 has these in its bundled packages (AGENTS.md, capabilities.js). Not nds: an on-demand download. */
-export const CONSOLES: readonly System[] = ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64'];
+/** Every Nintendo console romdev 0.182.0 can build. NDS is its on-demand plugin, fetched by the installer. */
+export const CONSOLES: readonly System[] = ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64', 'nds'];
 export const GENRES = ['platformer', 'shmup', 'puzzle', 'sports', 'racing'] as const;
 export type Genre = (typeof GENRES)[number];
 

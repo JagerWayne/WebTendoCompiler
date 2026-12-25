@@ -4,13 +4,11 @@
 export type ClassicSystem = 'nes' | 'snes' | 'gb' | 'gbc' | 'gba';
 export type System =
   | ClassicSystem
-  | 'pocket' | 'megaduck' | 'n64' | 'nds' | 'vb' | '3ds' | 'gc' | 'wii' | 'wiiu' | 'switch';
+  | 'n64' | 'nds';
 
-export type SyntaxMode = '6502' | '65816' | 'sm83' | 'arm' | 'mips' | 'v810' | 'ppc' | 'aarch64';
+export type SyntaxMode = '6502' | '65816' | 'sm83' | 'arm' | 'mips';
 export type Group = '8/16-bit' | 'Handhelds' | '3D & Modern';
-export type ToolId =
-  | 'nes' | 'snes' | 'gb' | 'gbdk' | 'gba' | 'n64' | 'vb'
-  | 'nds' | '3ds' | 'gc' | 'wii' | 'wiiu' | 'switch';
+export type ToolId = 'nes' | 'snes' | 'gb' | 'gbdk' | 'gba' | 'n64' | 'nds';
 
 export type Platform = {
   label: string;
@@ -33,26 +31,16 @@ const p = (
   recommendedDesktopEmulator: string, tool: ToolId, syntaxMode: SyntaxMode, starterTemplates: string[],
 ): Platform => ({ label, group, cpu, outputExtensions, core, recommendedDesktopEmulator, tool, syntaxMode, starterTemplates });
 
+// Only consoles romdev can build. N64 and DS have no core: EmulatorJS 4.2.3 showed a blank screen for
+// current libdragon and libnds (calico) ROMs, so they open in a desktop emulator.
 export const PLATFORMS: Record<System, Platform> = {
-  nes: p('NES', '8/16-bit', 'Ricoh 2A03 (6502)', ['nes'], 'nes', 'Mesen', 'nes', '6502', ['nes']),
-  snes: p('SNES', '8/16-bit', 'Ricoh 5A22 (65816)', ['sfc'], 'snes', 'bsnes', 'snes', '65816', ['snes']),
-  gb: p('GB', 'Handhelds', 'Sharp SM83', ['gb'], 'gb', 'SameBoy', 'gb', 'sm83', ['gb', 'gb-c']),
-  gbc: p('GBC', 'Handhelds', 'Sharp SM83', ['gbc'], 'gb', 'SameBoy', 'gb', 'sm83', ['gbc', 'gbc-c']),
+  nes: p('NES', '8/16-bit', 'Ricoh 2A03 (6502)', ['nes'], 'nes', 'ares', 'nes', '6502', ['nes']),
+  snes: p('SNES', '8/16-bit', 'Ricoh 5A22 (65816)', ['sfc'], 'snes', 'ares', 'snes', '65816', ['snes']),
+  gb: p('GB', 'Handhelds', 'Sharp SM83', ['gb'], 'gb', 'ares', 'gb', 'sm83', ['gb', 'gb-c']),
+  gbc: p('GBC', 'Handhelds', 'Sharp SM83', ['gbc'], 'gb', 'ares', 'gb', 'sm83', ['gbc', 'gbc-c']),
   gba: p('GBA', 'Handhelds', 'ARM7TDMI', ['gba'], 'gba', 'mGBA', 'gba', 'arm', ['gba']),
-  // No browser core for Pocket or Mega Duck registers: the build also writes a Game Boy preview ROM.
-  pocket: p('Analogue Pocket', 'Handhelds', 'SM83 (Game Boy compatible)', ['pocket'], 'gb', 'Analogue Pocket hardware', 'gbdk', 'sm83', ['pocket']),
-  megaduck: p('Mega Duck', 'Handhelds', 'SM83', ['bin'], 'gb', 'SameDuck', 'gbdk', 'sm83', ['megaduck']),
-  vb: p('Virtual Boy', 'Handhelds', 'NEC V810', ['vb'], 'beetle_vb', 'Mednafen', 'vb', 'v810', ['vb']),
-  // Export-only: EmulatorJS 4.2.3's melonDS shows a white screen for current libnds (calico) ROMs,
-  // including devkitPro's own hello_world.
   nds: p('DS', 'Handhelds', 'ARM946E-S + ARM7TDMI', ['nds'], null, 'melonDS', 'nds', 'arm', ['nds']),
-  '3ds': p('3DS', 'Handhelds', 'ARM11 MPCore', ['3dsx', 'cia'], null, 'Azahar', '3ds', 'arm', ['3ds']),
-  // Export-only: libdragon ROMs stayed black on EmulatorJS 4.2.3's parallel_n64 and mupen64plus_next.
   n64: p('N64', '3D & Modern', 'NEC VR4300 (MIPS)', ['z64'], null, 'ares', 'n64', 'mips', ['n64']),
-  gc: p('GameCube', '3D & Modern', 'PowerPC Gekko', ['dol'], null, 'Dolphin', 'gc', 'ppc', ['gc']),
-  wii: p('Wii', '3D & Modern', 'PowerPC Broadway', ['dol'], null, 'Dolphin', 'wii', 'ppc', ['wii']),
-  wiiu: p('Wii U', '3D & Modern', 'PowerPC Espresso', ['rpx', 'wuhb'], null, 'Cemu', 'wiiu', 'ppc', ['wiiu']),
-  switch: p('Switch', '3D & Modern', 'ARM Cortex-A57 (AArch64)', ['nro'], null, 'Switch hardware (nxlink)', 'switch', 'aarch64', ['switch']),
 };
 
 export const SYSTEMS = Object.keys(PLATFORMS) as System[];

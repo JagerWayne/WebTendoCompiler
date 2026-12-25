@@ -2,7 +2,7 @@ import { FileCode2, FilePlus2, FileUp, FileBox, FolderPlus, Trash2, Upload } fro
 import { useRef, useState } from 'react';
 import type { FileInfo, Project, System } from '../api';
 
-export const isBinary = (name: string) => /\.(bin|chr|png|nes|sfc|smc|gb|gbc|gba|sav|z64|v64|nds|3dsx|cia|vb|dol|rpx|wuhb|nro)$/i.test(name);
+export const isBinary = (name: string) => /\.(bin|chr|png|nes|sfc|smc|gb|gbc|gba|sav|z64|v64|nds)$/i.test(name);
 
 type FilesProps = {
   projects: Project[];

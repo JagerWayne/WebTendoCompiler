@@ -5,7 +5,6 @@ export type FlagProblem = { flag: string; reason: string };
 
 export const toolchainFor = (system: string, projectToolchain?: string): Toolchain =>
   system === 'nes' || system === 'snes' ? 'ca65'
-    : system === 'pocket' || system === 'megaduck' ? 'gbdk'
     : system === 'gb' || system === 'gbc' ? (projectToolchain === 'gbdk' ? 'gbdk' : 'rgbds')
     : 'gcc';
 

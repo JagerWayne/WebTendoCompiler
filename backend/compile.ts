@@ -72,7 +72,10 @@ async function compileRomdev(system: System, id: string, dir: string, log: Log):
   const out = await callTool('build', { output: 'rom', platform: system, path: dir.replaceAll('\\', '/'), outputPath: path.replaceAll('\\', '/') });
   for (const line of out.text.split('\n')) if (line.trim()) log(line);
   const ok = out.ok && existsSync(path);
-  return { ok, jobId: id, stats: [], ...(ok && { rom, size: statSync(path).size }) };
+  if (!ok) return { ok, jobId: id, stats: [] };
+  const data = readFileSync(path);
+  const artifacts = [{ name: rom, size: data.length, sha256: new Bun.CryptoHasher('sha256').update(data).digest('hex') }];
+  return { ok, jobId: id, rom, size: data.length, stats: [], artifacts, preview: PLATFORMS[system].core ? rom : undefined };
 }
 
 export async function compile(req: CompileRequest, log: Log): Promise<CompileResult> {
@@ -116,8 +119,7 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
 
   if (isNative(system)) {
     const sources = need(ext('c', 'cpp', 's'), '.c, .cpp or .s source');
-    const script = system === 'vb' ? need(ext('ld'), 'linker .ld')[0] : undefined;
-    const built = await buildNative(system, { dir, sources, script, asFlags, ldFlags, step });
+    const built = await buildNative(system, { dir, sources, asFlags, ldFlags, step });
     if (!built) return fail();
     outputs = built;
   } else if (system === 'nes' || system === 'snes') {
@@ -134,12 +136,9 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
     stats = ld65Stats(readFileSync(join(dir, cfg), 'utf8'), readFileSync(join(dir, 'map.txt'), 'utf8'));
   } else if (chain === 'gbdk') {
     const sources = [...need(ext('c'), '.c source'), ...ext('s')];
-    const port = system === 'pocket' ? ['-msm83:ap'] : system === 'megaduck' ? ['-msm83:duck'] : [];
     const colour = system === 'gbc' ? ['-Wm-yC'] : [];
     const lcc = (flags: string[], out: string) => step([exe('lcc.exe'), ...flags, '-Wm-ynWEBTENDO', ...asFlags, ...ldFlags, '-o', out, ...sources]);
-    if (!(await lcc([...port, ...colour], rom))) return fail();
-    // No browser core runs these two ports' registers, so preview the same source built for Game Boy.
-    if (port.length && !(await lcc([], 'game.gb'))) return fail();
+    if (!(await lcc(colour, rom))) return fail();
   } else if (handheld) {
     const sources = names.includes('game.asm') ? ['game.asm'] : need(ext('asm'), '.asm source');
     const objects: string[] = [];
@@ -184,7 +183,7 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
     const data = readFileSync(join(dir, name));
     return { name, size: data.length, sha256: new Bun.CryptoHasher('sha256').update(data).digest('hex') };
   });
-  const preview = system === 'megaduck' || system === 'pocket' ? 'game.gb' : PLATFORMS[system].core ? rom : undefined;
+  const preview = PLATFORMS[system].core ? rom : undefined;
   return { ok: true, jobId: id, rom, size: statSync(path).size, stats, artifacts, preview };
 }
 

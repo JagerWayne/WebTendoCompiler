@@ -14,12 +14,21 @@ const json = (body: unknown, status = 200) => Response.json(body, { status });
 const fail = (error: string, status = 400) => json({ error }, status);
 const isFile = (p: string) => existsSync(p) && statSync(p).isFile();
 
+/** Emulators setup.bat puts in toolchain/emulators. A path set in the app wins. */
+function bundled(): Emulators {
+  const exe = (...p: string[]) => join(ROOT, 'toolchain', 'emulators', ...p);
+  const ares = exe('ares', 'ares.exe');
+  const all: Emulators = { nes: ares, snes: ares, gb: ares, gbc: ares, n64: ares, nds: exe('melonds', 'melonDS.exe') };
+  return Object.fromEntries(Object.entries(all).filter(([, p]) => isFile(p!))) as Emulators;
+}
+
 export function readEmulators(file = CONFIG): Emulators {
+  const defaults = file === CONFIG ? bundled() : {};
   try {
     const data = JSON.parse(readFileSync(file, 'utf8'));
-    return Object.fromEntries(Object.entries(data).filter(([s, p]) => SYSTEMS.includes(s as System) && typeof p === 'string')) as Emulators;
+    return { ...defaults, ...Object.fromEntries(Object.entries(data).filter(([s, p]) => SYSTEMS.includes(s as System) && typeof p === 'string')) };
   } catch {
-    return {};
+    return defaults;
   }
 }
 
@@ -75,7 +84,8 @@ export async function launcherApi(
   if (!action) {
     let exe: string;
     try { exe = exePath(body.path); } catch (e) { return fail((e as Error).message); }
-    const all = readEmulators(file);
+    let all = {}; // only the user's own choices are saved, not the bundled defaults
+    try { all = JSON.parse(readFileSync(file, 'utf8')); } catch { /* first save */ }
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, JSON.stringify({ ...all, [system]: exe }, null, 2));
     return json({ allowed: true, emulators: readEmulators(file) });

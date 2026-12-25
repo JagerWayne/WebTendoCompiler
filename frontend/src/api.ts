@@ -5,8 +5,7 @@ import type { System, ToolId } from '../../shared/platforms';
 export const GROUPS = ['8/16-bit', 'Handhelds', '3D & Modern'] as const;
 /** The setup.bat switch that installs each toolchain. */
 export const SETUP_FLAG: Record<ToolId, string> = {
-  nes: 'NES', snes: 'SNES', gb: 'GB', gbdk: 'GBDK', gba: 'GBA', n64: 'N64', nds: 'NDS', vb: 'VB',
-  '3ds': '3DS', gc: 'GC', wii: 'Wii', wiiu: 'WiiU', switch: 'Switch',
+  nes: 'NES', snes: 'SNES', gb: 'GB', gbdk: 'GBDK', gba: 'GBA', n64: 'N64', nds: 'NDS',
 };
 
 export type Project = { name: string; system: System };

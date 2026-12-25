@@ -1,7 +1,7 @@
 # WebTendoCompiler
 
 A portable retro console IDE for Windows. Write, build, take apart, play, cheat on and AI-assist games for
-**15 Nintendo platforms**, from the NES to the Switch, all driven from the browser.
+**NES, SNES, Game Boy, Game Boy Color, Game Boy Advance, DS and Nintendo 64**, all driven from the browser.
 
 Every tool, cache and project stays inside this folder. Nothing is installed system-wide: no changes to
 `PATH`, the registry or AppData. Delete the folder and it is gone.
@@ -46,7 +46,8 @@ Every tool, cache and project stays inside this folder. Nothing is installed sys
 | Inspector | ROM header, bank usage, tiles, and the running game's memory |
 | Cheats | Memory search, freeze and poke, code converter, import/export, downloadable library |
 | Phone access | Optional, PIN protected, with QR code |
-| AI agents | Optional romdev MCP tools and OpenCode integration, limited to NES, SNES, GB, GBC and GBA |
+| AI agents | Optional romdev MCP tools and OpenCode integration, for all seven consoles |
+| Desktop emulators | ares (NES, SNES, GB, GBC, N64) and melonDS (DS), installed inside the folder |
 
 ### Console support
 
@@ -57,24 +58,22 @@ Every tool, cache and project stays inside this folder. Nothing is installed sys
 | Game Boy / Color | SM83 assembly, or C with `-GBDK` | RGBDS 1.0.4, or GBDK-2020 4.6.0 | gambatte |
 | Game Boy Advance | C and ARM/Thumb assembly | Arm GNU GCC 15.2.1 | mGBA |
 
-### More platforms
+### Nintendo 64 and DS
 
-| Platform | Language | Build tools | Output | In the browser |
+| Console | Language | Build tools | Output | In the browser |
 |---|---|---|---|---|
-| Analogue Pocket | C | GBDK-2020 4.6.0 | `.pocket` | Game Boy preview build |
-| Mega Duck | C | GBDK-2020 4.6.0 | `.bin` | Game Boy preview build |
-| Virtual Boy | C, V810 assembly | GCC 4.9.4 (VUEngine) | `.vb` | beetle_vb |
 | Nintendo DS | C/C++ | devkitARM + libnds | `.nds` | No: download or local emulator |
-| Nintendo 3DS | C/C++ | devkitARM + libctru, makerom | `.3dsx`, `.cia` | No |
 | Nintendo 64 | C/C++ | libdragon, MIPS64 GCC | `.z64` | No: download or local emulator |
-| GameCube, Wii | C/C++ | devkitPPC + libogc | `.dol` | No |
-| Wii U | C/C++ | devkitPPC + wut | `.rpx`, `.wuhb` | No |
-| Switch | C/C++ | devkitA64 + libnx | `.nro` | No |
 
 DS and N64 are export-only because the EmulatorJS 4.2.3 cores showed a blank screen for current
 libnds and libdragon builds. Disassembly, cheats, memory and tile tools cover only NES, SNES, GB, GBC and GBA.
-`.iso` and `.n64` images are not produced. Under **Advanced**, on the host machine only, you can set the path of a
-desktop emulator (`.exe`) per platform and launch a build with it.
+`.n64` images are not produced. For N64 and DS, **Open in local emulator** (host machine only) uses the bundled ares, or
+melonDS for DS. Under **Advanced** you can set the path of another emulator (`.exe`) per console.
+The other five play in the browser. ares also opens NES, SNES, GB and GBC ROMs by hand; it cannot run GBA without
+a Game Boy Advance BIOS, which is not included.
+
+These are the Nintendo consoles romdev can build. Virtual Boy, 3DS, GameCube, Wii, Wii U, Switch, Analogue
+Pocket and Mega Duck are not supported.
 
 The SDKs live in `toolchain\` (devkitPro inside its own portable MSYS2). Your `PATH` and registry are not touched.
 
@@ -85,7 +84,7 @@ AI-created projects use romdev's own toolchains instead (see [AI agents](#ai-age
 - Windows 10 or 11, 64-bit, with the built-in `curl.exe`, `tar.exe` and PowerShell.
 - An internet connection for setup. The app runs offline afterwards.
 - A current browser (Edge, Chrome or Firefox).
-- Disk space: about 7 GB for the full suite; `-Minimal` needs about 500 MB.
+- Disk space: about 5.5 GB for the full suite; `-Minimal` needs about 500 MB.
 - For **Launch OpenCode** only: the [OpenCode](https://opencode.ai) CLI, installed separately.
 
 ## Quick start
@@ -115,15 +114,16 @@ cd WebTendoCompiler
 .\setup.bat -All
 ```
 
-With no flag, setup installs every platform, the decompiler and romdev (not the cheat pack). Already installed
+With no flag, setup installs every platform, the desktop emulators, the decompiler and romdev (not the cheat pack). Already installed
 tools are skipped, interrupted downloads resume, and the frontend is rebuilt each run. `-Check` only reports
 what is installed.
 
 | Flag | Installs |
 |---|---|
 | `-NES` `-SNES` `-GB` `-GBA` | Tools for that console only (`-GB` covers Game Boy and Color) |
-| `-N64` `-NDS` `-VB` `-3DS` `-GC` `-Wii` `-WiiU` `-Switch` | Tools for that platform only |
-| `-GBDK` `-Pocket` `-MegaDuck` | GBDK-2020: C for GB/GBC, Analogue Pocket and Mega Duck |
+| `-N64` `-NDS` | Tools for that console only |
+| `-GBDK` | GBDK-2020: C for GB/GBC |
+| `-Emulators` | ares and melonDS (about 85 MB download) |
 | `-Minimal` | NES, SNES, GB/GBC and GBA only |
 | `-Check` | Report what is installed; change nothing |
 | `-Decompiler` | Rizin + rz-ghidra for pseudocode (about 140 MB) |
@@ -145,7 +145,8 @@ what is installed.
 | GBDK-2020 | 4.6.0 | yes |
 | Arm GNU GCC (xPack) | 15.2.1 | yes |
 | Rizin + rz-ghidra (from the Cutter bundle) | Cutter 2.5.0 | yes |
-| romdevtools | 0.182.0 | lockfile |
+| romdevtools, with its DS add-on | 0.182.0 | lockfile; add-on SHA-512 |
+| ares, melonDS | v148, 1.1 | yes |
 | Libretro cheat pack | rolling | no |
 
 ## Starting and stopping
@@ -161,7 +162,7 @@ Use the header buttons to **Restart** or **Stop** the server. If the frontend or
 
 ## Using the IDE
 
-- **Console tabs** switch between NES, SNES, GB, GBC and GBA, and open that console's project.
+- **Console tabs** switch between NES, SNES, GB, GBC, GBA, DS and N64, and open that console's project.
 - **Files** lists the current project. Add, import, delete files and projects there.
 - **Editor** autosaves. Click an error's `file:line` in the log to jump to it.
 - **Emulator** plays the last build or any ROM you drop. The gamepad, restart, full screen and stop
@@ -182,7 +183,7 @@ Each project is a folder under `projects/`, created from a starter in `templates
 
 | Field | Meaning |
 |---|---|
-| `system` | `nes`, `snes`, `gb`, `gbc` or `gba` (required) |
+| `system` | `nes`, `snes`, `gb`, `gbc`, `gba`, `n64` or `nds` (required) |
 | `toolchain` | `gbdk` for C on GB/GBC, or `romdev` for AI-created projects |
 | `sources` | Optional list of source files to build |
 | `tiles` | Optional tile viewer format |
@@ -282,7 +283,7 @@ The robot button in the header opens the AI panel:
 - **Start / Stop / Restart** romdev, with its status and endpoint.
 - **Copy** or **Write** an `opencode.jsonc` for the current project.
 - **Launch OpenCode** in the project folder (from this PC only).
-- **New Game with AI**: platformer, shmup, puzzle, sports or racing starter for any of the five consoles,
+- **New Game with AI**: platformer, shmup, puzzle, sports or racing starter for any of the seven consoles,
   with a prompt saved as `AI_PROMPT.md`.
 - **Update check** for romdev, with one-click update.
 
@@ -292,7 +293,7 @@ Other MCP clients on this PC can use the same endpoint:
 http://127.0.0.1:4747/api/mcp/romdev?project=<project name>
 ```
 
-Without `?project=` any of the five consoles is allowed; with it, only that project's console. The endpoint
+Without `?project=` any of the seven consoles is allowed; with it, only that project's console. The endpoint
 rejects other platforms, unknown tools, tools that run arbitrary code, and file paths outside `projects/`.
 All paths sent to it must be absolute.
 
@@ -350,7 +351,7 @@ a PIN session from another device.
   session is required, with rate limiting on wrong guesses.
 - The MCP endpoint accepts local agents without the token, but never a request from another website.
 - File paths are confined to their folders. Builds run without a shell and with a time limit.
-- romdev's own port is bound to this PC and is **not** filtered: the five-console rule applies only to the
+- romdev's own port is bound to this PC and is **not** filtered: the seven-console rule applies only to the
   app's endpoint.
 
 This is a local development tool. Do not expose it to the internet.
@@ -436,7 +437,7 @@ The code in this repository is under the [MIT License](LICENSE).
 
 The tools that setup downloads are **not** covered by it and keep their own licenses, among them EmulatorJS
 (GPL-3.0), the emulator cores, cc65, RGBDS, GBDK, Arm GNU GCC, Rizin/Cutter (GPL), romdevtools (MIT, with
-GPL and LGPL components) and the libretro cheat database. Check them before redistributing a bundled copy.
+GPL and LGPL components), ares (ISC), melonDS (GPL-3.0) and the libretro cheat database. Check them before redistributing a bundled copy.
 
 No games are included. Use ROMs you have the right to use. Nintendo, NES, Super Nintendo and Game Boy are
 trademarks of Nintendo; this project is not affiliated with or endorsed by Nintendo.

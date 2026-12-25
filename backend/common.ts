@@ -21,13 +21,7 @@ const dkp = (dir: string, lib: string, flag: string) => ({
 
 export const TOOLS = {
   n64: { dir: tool('n64', 'bin'), marker: tool('n64', 'mips64-elf', 'lib', 'libdragon.a'), flag: '-N64' },
-  vb: { dir: tool('vb', 'bin'), marker: tool('vb', 'bin', 'v810-gcc.exe'), flag: '-VB' },
   nds: dkp('devkitARM', 'libnds/lib/libnds9.a', '-NDS'),
-  '3ds': dkp('devkitARM', 'libctru/lib/libctru.a', '-3DS'),
-  gc: dkp('devkitPPC', 'libogc/lib/cube/libogc.a', '-GC'),
-  wii: dkp('devkitPPC', 'libogc/lib/wii/libogc.a', '-Wii'),
-  wiiu: dkp('devkitPPC', 'wut/lib/libwut.a', '-WiiU'),
-  switch: dkp('devkitA64', 'libnx/lib/libnx.a', '-Switch'),
   nes: { dir: tool('nes', 'bin'), marker: tool('nes', 'bin', 'ca65.exe'), flag: '-NES' },
   snes: { dir: tool('snes', 'bin'), marker: tool('snes', 'bin', 'ca65.exe'), flag: '-SNES' },
   gb: { dir: tool('gb', 'rgbds'), marker: tool('gb', 'rgbds', 'rgbasm.exe'), flag: '-GB' },

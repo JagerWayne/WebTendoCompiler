@@ -21,19 +21,9 @@ for (const evil of ['../x', 'a/../../x', 'C:\\x', '/x', '.hidden', 'a.']) {
 
 // A few bytes that prove each artifact really is the format its extension claims.
 const magic = (at: number, hex: string) => (d: Buffer) => d.subarray(at, at + hex.length / 2).toString('hex') === hex;
-const text = (at: number, s: string) => (d: Buffer) => d.toString('latin1', at, at + s.length) === s;
 const FORMAT: Record<string, (d: Buffer) => boolean> = {
-  pocket: (d) => d.length === 0x8000,
-  bin: (d) => d.length === 0x8000,
   z64: magic(0, '80371240'),
   nds: magic(0x15c, '56cf'), // the header's fixed logo checksum, 0xCF56
-  vb: (d) => d.length === 0x20000,
-  '3dsx': text(0, '3DSX'),
-  cia: magic(0, '20200000'),
-  dol: magic(0, '00000100'),
-  rpx: text(0, '\x7fELF'),
-  wuhb: text(0, 'WUHB'),
-  nro: text(0x10, 'NRO0'),
 };
 
 for (const system of SYSTEMS.filter((s) => !isClassic(s))) {

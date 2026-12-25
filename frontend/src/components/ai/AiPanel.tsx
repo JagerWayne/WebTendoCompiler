@@ -124,7 +124,7 @@ export function AiPanel({ system, project, onCreated, onClose }: Props) {
           {opencode && (
             <p className="text-xs text-muted">
               MCP endpoint: <code className="select-all break-all">{opencode.endpoint}</code><br />
-              Console lock: {opencode.console ? opencode.console.toUpperCase() : 'NES, SNES, GB, GBC and GBA'}
+              Console lock: {opencode.console ? opencode.console.toUpperCase() : 'all consoles'}
             </p>
           )}
         </section>

@@ -41,7 +41,7 @@ const post = async (action: string, body: unknown, call = fake) => {
 };
 
 try {
-  check('rejects console', (await post('new', { name, system: 'n64', genre: 'puzzle' })).status === 400);
+  check('rejects console', (await post('new', { name, system: 'genesis', genre: 'puzzle' })).status === 400);
   check('rejects genre', (await post('new', { name, system: 'nes', genre: '../x' })).status === 400);
   check('rejects path name', (await post('new', { name: '../evil', system: 'nes', genre: 'puzzle' })).status === 400 && calls.length === 0);
 
