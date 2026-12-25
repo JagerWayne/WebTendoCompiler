@@ -63,13 +63,13 @@ Every tool, cache and project stays inside this folder. Nothing is installed sys
 | Console | Language | Build tools | Output | In the browser |
 |---|---|---|---|---|
 | Nintendo DS | C/C++ | devkitARM + libnds | `.nds` | No: download or local emulator |
-| Nintendo 64 | C/C++ | libdragon, MIPS64 GCC | `.z64` | No: download or local emulator |
+| Nintendo 64 | C/C++ | libdragon, MIPS64 GCC | `.z64` | AI (romdev) projects only; libdragon builds: local emulator |
 
-DS and N64 are export-only because the EmulatorJS 4.2.3 cores showed a blank screen for current
+DS and libdragon N64 builds are export-only because the EmulatorJS 4.2.3 cores showed a blank screen for current
 libnds and libdragon builds. Disassembly, cheats, memory and tile tools cover only NES, SNES, GB, GBC and GBA.
 `.n64` images are not produced. For N64 and DS, **Open in local emulator** (host machine only) uses the bundled ares, or
 melonDS for DS. Under **Advanced** you can set the path of another emulator (`.exe`) per console.
-The other five play in the browser. ares also opens NES, SNES, GB and GBC ROMs by hand; it cannot run GBA without
+romdev N64 games play in the browser only: their renderer shows a black screen in ares. The other five play in the browser. ares also opens NES, SNES, GB and GBC ROMs by hand; it cannot run GBA without
 a Game Boy Advance BIOS, which is not included.
 
 These are the Nintendo consoles romdev can build. Virtual Boy, 3DS, GameCube, Wii, Wii U, Switch, Analogue

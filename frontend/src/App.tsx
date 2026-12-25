@@ -260,8 +260,8 @@ export function App() {
     setStats(r.stats ?? []);
     setHeader(r.header);
     setBuilt({ system: project.system, jobId: r.jobId, artifacts, label });
-    // Export-only targets (no core) get the artifact card instead of a player.
-    if (PLATFORMS[project.system].core) {
+    // Builds nothing here can play get the artifact card instead of a player.
+    if (PLATFORMS[project.system].core || r.preview) {
       // Classic builds without a preview field play the ROM itself.
       const preview = r.preview ?? (classic ? r.url?.split('/').pop() : undefined);
       if (!preview) throw new Error('The build has no preview to play');

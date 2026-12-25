@@ -1,4 +1,4 @@
-export { CLASSIC, isClassic, PLATFORMS, ROM_EXT, SYSTEMS } from '../../shared/platforms';
+export { CLASSIC, isClassic, PLATFORMS, playCore, ROM_EXT, SYSTEMS } from '../../shared/platforms';
 export type { ClassicSystem, Group, System, ToolId } from '../../shared/platforms';
 import type { System, ToolId } from '../../shared/platforms';
 

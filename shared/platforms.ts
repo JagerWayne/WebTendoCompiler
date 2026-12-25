@@ -33,6 +33,9 @@ const p = (
 
 // Only consoles romdev can build. N64 and DS have no core: EmulatorJS 4.2.3 showed a blank screen for
 // current libdragon and libnds (calico) ROMs, so they open in a desktop emulator.
+/** The browser core for a build. romdev's N64 renderer runs on parallel_n64; libdragon ROMs stay blank there, so those builds send no preview. */
+export const playCore = (system: System) => PLATFORMS[system].core ?? (system === 'n64' ? 'parallel_n64' : null);
+
 export const PLATFORMS: Record<System, Platform> = {
   nes: p('NES', '8/16-bit', 'Ricoh 2A03 (6502)', ['nes'], 'nes', 'ares', 'nes', '6502', ['nes']),
   snes: p('SNES', '8/16-bit', 'Ricoh 5A22 (65816)', ['sfc'], 'snes', 'ares', 'snes', '65816', ['snes']),

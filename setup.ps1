@@ -123,7 +123,7 @@ if (-not (Test-Tool 'Bun 1.5.0' 'runtime\bun\bun.exe')) {
 $ejs = "$Root\runtime\emulatorjs"
 $files = @('loader.js', 'emulator.min.js', 'emulator.min.css', 'localization/en-US.json',
     'compression/extract7z.js', 'compression/extractzip.js', 'compression/libunrar.js', 'compression/libunrar.wasm', 'version.json')
-foreach ($core in 'fceumm', 'snes9x', 'gambatte', 'mgba') {
+foreach ($core in 'fceumm', 'snes9x', 'gambatte', 'mgba', 'parallel_n64') {
     $files += "cores/$core-wasm.data", "cores/$core-legacy-wasm.data", "cores/reports/$core.json"
 }
 $missing = @($files | Where-Object { -not (Test-Path (Join-Path $ejs $_)) })

@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Download, ExternalLink, Gamepad2, Maximize, Play, RotateCcw, Square } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { PLATFORMS, isClassic, type Artifact, type Launcher, type System } from '../api';
+import { PLATFORMS, isClassic, playCore, type Artifact, type Launcher, type System } from '../api';
 import { setLiveSource } from '../memory';
 
 export type Rom = { url: string; system: System; label: string };
@@ -198,7 +198,7 @@ export function Emulator({ rom, run, onPlay, onStop, built, launcher, onOpen }: 
   const setInput = (id: number, value: number) =>
     (frame.current?.contentWindow as EmulatorWindow | null)?.EJS_emulator?.gameManager?.simulateInput(0, id, value);
   const press: Press = (id, v) => setInput(id, v ? (isAnalog(id) ? ANALOG_MAX : 1) : 0);
-  const core = rom ? PLATFORMS[rom.system].core : null;
+  const core = rom ? playCore(rom.system) : null;
 
   return (
     <section className="panel h-full" aria-label="Emulator">

@@ -4,7 +4,7 @@ import { checkFlags, toolchainFor, type FlagProblem, type Toolchain } from '../s
 import { callTool } from './romdev/manager';
 import { BUILDS, requireTool, ROM_EXT, run, safeJoin, TOOLS, type Log, type System } from './common';
 import { buildNative, isNative } from './native';
-import { PLATFORMS } from '../shared/platforms';
+import { PLATFORMS, playCore } from '../shared/platforms';
 
 export type SourceFile = { name: string; content: string; base64?: boolean };
 export type CompileRequest = {
@@ -75,7 +75,7 @@ async function compileRomdev(system: System, id: string, dir: string, log: Log):
   if (!ok) return { ok, jobId: id, stats: [] };
   const data = readFileSync(path);
   const artifacts = [{ name: rom, size: data.length, sha256: new Bun.CryptoHasher('sha256').update(data).digest('hex') }];
-  return { ok, jobId: id, rom, size: data.length, stats: [], artifacts, preview: PLATFORMS[system].core ? rom : undefined };
+  return { ok, jobId: id, rom, size: data.length, stats: [], artifacts, preview: playCore(system) ? rom : undefined };
 }
 
 export async function compile(req: CompileRequest, log: Log): Promise<CompileResult> {

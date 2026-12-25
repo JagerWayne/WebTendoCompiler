@@ -1,5 +1,7 @@
 const query = new URLSearchParams(location.search);
 const rom = query.get('rom') ?? '';
+// glide64 (N64) draws a cropped picture on a very large canvas, which a high-density screen produces.
+if (query.get('core') === 'parallel_n64') Object.defineProperty(window, 'devicePixelRatio', { value: 1 });
 if (rom.startsWith('/builds/')) {
   Object.assign(window, {
     EJS_player: '#game',
