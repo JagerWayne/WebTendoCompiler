@@ -1,7 +1,7 @@
 import { Crosshair, PenLine, Plus, RotateCcw, Search as SearchIcon, Undo2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { RegionId, Width } from '../../../../shared/cheatTypes';
-import type { System } from '../../api';
+import type { ClassicSystem } from '../../api';
 import { engine } from '../../cheats/engine';
 import { scanner } from '../../cheats/scanner';
 import { newId, setSearch, updateCheats, useCheatStore } from '../../cheats/store';
@@ -36,7 +36,7 @@ async function pass(work: () => Promise<ScanStatus | null>) {
   }
 }
 
-export function Search({ system, advanced, running, onJump }: { system: System; advanced: boolean; running: Running; onJump: (region: RegionId, offset: number) => void }) {
+export function Search({ system, advanced, running, onJump }: { system: ClassicSystem; advanced: boolean; running: Running; onJump: (region: RegionId, offset: number) => void }) {
   const { search } = useCheatStore();
   const { input, hexMode, type, compare, status, busy, error } = search;
   const set = setSearch;

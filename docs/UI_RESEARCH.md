@@ -46,3 +46,21 @@ Keys: Alt+T tooltips, Alt+P panel, Escape closes the tooltip. No structural choi
 These follow the patterns above (tabs in the right column, a bottom-nav entry on mobile, existing theme
 classes). No new reference-app research was done for them. Cheat search follows the RetroArch and Cheat
 Engine flow named in the request.
+
+## 15-console expansion (console switcher, emulator viewport, artifact card, launcher, opcode helper)
+
+**Research done, and its limits.** This pass made no new web searches. It read the vendored EmulatorJS 4.2.3 source
+(`runtime/emulatorjs/emulator.min.js`) for control schemes, core names and analog input ids, and the existing
+components for patterns. Treat the layouts below as specs from that source and the repo, not as tested on a device.
+
+| Component | References | Patterns adopted (the spec) | Gap found |
+|---|---|---|---|
+| Console switcher | Existing header segmented control, RetroArch core list | One summary button showing the current console; a grouped list (8/16-bit, Handhelds, 3D & Modern) in a native `details`, so Escape closes it and no script is needed. Each row shows **text** "Installed" or "Missing" with a dot, and a missing toolchain shows `setup.bat -FLAG` | Fifteen buttons do not fit the header |
+| Toolchain status badges | Existing "tools not installed" alert | Same text-and-dot rule as above; the alert uses the same `setup.bat` flag table (`SETUP_FLAG` in `api.ts`) | Status never relies on colour alone |
+| Emulator viewport and touch pad | EmulatorJS control schemes (`n64`, `nds`, `vb`, `gb`), RetroPie overlays | Controls stay **below** the picture. N64: stick (drag or arrow keys), Z, L/R, C cluster, A/B, Start. VB: two d-pads and a Red/Grey toggle (a CSS filter, not a core option). NDS: standard pad plus X/Y and L/R, taller picture, touch goes to the core's own canvas | Touch on the NDS screens is not tested. The VB toggle is a visual filter only |
+| Artifact export card | Compiler Explorer download list | Shown in place of the player for targets with no browser core: one link per artifact, size, full sha256, the recommended desktop emulator, and "Open in local emulator" only when the launcher allows it | Mega Duck gets a Game Boy preview, labelled as such |
+| Local launcher path | Advanced-mode settings | Hidden unless the server says the client is on the host (`allowed`), and only under Advanced | Depends on the launcher backend, which another agent implements |
+| Opcode helper (N64, Virtual Boy, Wii/GC/Wii U, Switch) | Existing Compiler Explorer-style panel | Same panel, lazy chunk per CPU family. MIPS III, V810, PowerPC and AArch64 tables list what each instruction does; encodings and cycles are shown as `-` | V810 bit-string instructions are not listed |
+
+Classic-only features (disassembly, tiles, memory, cheats, cheat library, pseudocode, AI agent, ROM import) show a
+single "not available for <console> yet" message rather than empty data. No choice here conflicted with the layout in this file.

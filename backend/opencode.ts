@@ -2,8 +2,8 @@
 // The caller (server.ts) handles auth and must allow /launch from this PC only.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { PROJECTS, ROM_EXT, safeJoin, type System } from './common';
-import { CONSOLES, GENRES, type NewGame, type OpencodeConfig, type OpencodeStatus } from './romdev/types';
+import { CLASSIC, PROJECTS, ROM_EXT, safeJoin, type ClassicSystem } from './common';
+import { GENRES, type NewGame, type OpencodeConfig, type OpencodeStatus } from './romdev/types';
 
 export const SERVER_NAME = 'webtendo-romdev';
 // The only prompt that reaches a command line. The user's text stays in the file.
@@ -26,10 +26,10 @@ function projectDir(name: unknown, mustExist = true): string {
   return dir;
 }
 
-function consoleOf(dir: string): System | undefined {
+function consoleOf(dir: string): ClassicSystem | undefined {
   try {
     const { system } = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8'));
-    return CONSOLES.includes(system) ? system : undefined;
+    return CLASSIC.includes(system) ? system : undefined;
   } catch {
     return undefined;
   }
@@ -103,7 +103,7 @@ function launch(cli: string, cwd: string) {
   Bun.spawn(['cmd', '/d', '/c', 'start', '', cli, '--prompt', LAUNCH_PROMPT], { cwd, stdio: ['ignore', 'ignore', 'ignore'] }).unref();
 }
 
-export function buildPrompt(o: { name: string; system: System; genre: string; idea: string; dir: string }): string {
+export function buildPrompt(o: { name: string; system: ClassicSystem; genre: string; idea: string; dir: string }): string {
   const dir = o.dir.replaceAll('\\', '/');
   return `# ${o.name}: a ${o.system.toUpperCase()} ${o.genre} game
 
@@ -127,7 +127,7 @@ const creating = new Set<string>();
 
 async function newGame(body: Json, appPort: number, call: Call): Promise<NewGame> {
   const { name, system, genre, idea = '' } = body;
-  if (!CONSOLES.includes(system)) throw new HttpError('Choose NES, SNES, GB, GBC or GBA', 400);
+  if (!CLASSIC.includes(system)) throw new HttpError('Choose NES, SNES, GB, GBC or GBA', 400);
   if (!(GENRES as readonly string[]).includes(genre)) throw new HttpError('Unknown genre', 400);
   if (typeof idea !== 'string' || idea.length > 4000) throw new HttpError('The idea must be text of at most 4000 characters', 400);
   const dir = projectDir(name, false);

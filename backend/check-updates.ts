@@ -2,11 +2,12 @@
 // The live part runs when romdev is installed: bun backend/check-updates.ts
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { BUILDS } from './common';
 
 process.env.ROMDEV_PORT ??= '7421'; // read when types.ts loads, so set before the imports below
-const { checkUpdates, updateRomdev, newer, updatesApi } = await import('./updates');
-const { installRomdev, PRUNE } = await import('./romdev/install');
+const { checkUpdates, updateRomdev, newer, updatesApi, parsePacmanDb, latestToolchains } = await import('./updates');
+const { installRomdev, addGraphics, PRUNE } = await import('./romdev/install');
 const { installedVersion, romdevEnv, start, stop, status, callTool, romdevApi } = await import('./romdev/manager');
 
 let failed = 0;
@@ -22,12 +23,28 @@ const fake = (root: string, version: string) => {
   mkdirSync(join(root, 'node_modules', 'romdevtools'), { recursive: true });
   writeFileSync(join(root, 'node_modules', 'romdevtools', 'package.json'), JSON.stringify({ version }));
 };
-let calls = 0;
-const registry = (version: string) => async () => (calls++, Response.json({ version }));
-const offline = async (): Promise<Response> => {
+let calls = 0; // counts registry requests only
+const registry = (version: string) => async (url: string) => {
+  if (!url.includes('npmjs')) throw new Error('not the registry');
   calls++;
+  return Response.json({ version });
+};
+const offline = async (): Promise<Response> => {
   throw new Error('offline');
 };
+// A pacman database with one desc file per package, gzipped like the real one.
+const tarOf = (files: Record<string, string>) => {
+  const parts: Buffer[] = [];
+  for (const [name, body] of Object.entries(files)) {
+    const head = Buffer.alloc(512);
+    head.write(name, 0);
+    head.write(body.length.toString(8).padStart(11, '0') + '\0', 124);
+    parts.push(head, Buffer.from(body), Buffer.alloc(Math.ceil(body.length / 512) * 512 - body.length));
+  }
+  parts.push(Buffer.alloc(1024));
+  return new Uint8Array(gzipSync(Buffer.concat(parts)));
+};
+const desc = (name: string, version: string) => `%NAME%\n${name}\n\n%VERSION%\n${version}\n\n`;
 const log = () => {};
 
 try {
@@ -59,6 +76,20 @@ try {
   check(r.latestVersion === '1.3.0', 'GitHub releases fallback');
 
   check(r.components.some((c) => c.name === 'bun' && c.version === Bun.version), 'components listed');
+  check(r.toolchains.map((t) => t.name).join() === 'GBDK-2020,libdragon,devkitARM,devkitPPC,devkitA64', 'toolchains listed');
+
+  const pacmanDb = tarOf({ 'devkitarm-gcc-14.2.0-1/desc': desc('devkitarm-gcc', '14.2.0-1'), 'devkitarm-gcc-14.2.0-1/files': 'x' });
+  check(JSON.stringify(parsePacmanDb(pacmanDb)) === '{"devkitarm-gcc":"14.2.0-1"}', 'pacman db: package and version read');
+  const dkpDb = 'https://pkg.devkitpro.org/packages/windows/x86_64/dkp-windows.db';
+  const toolchainServer = async (url: string) => {
+    if (url.includes('/releases/latest')) return Response.json({ tag_name: 'v4.6.1' });
+    if (url.includes('/commits/trunk')) return Response.json({ sha: 'a'.repeat(40) });
+    if (url === dkpDb) return new Response(tarOf({ 'devkitarm-gcc-14.2.0-1/desc': desc('devkitarm-gcc', '14.2.0-1'), 'devkitppc-gcc-15.0.0-1/desc': desc('devkitppc-gcc', '15.0.0-1') }));
+    throw new Error('not here');
+  };
+  const lt = await latestToolchains(toolchainServer);
+  check(lt['GBDK-2020'] === '4.6.1' && lt.libdragon === 'a'.repeat(40) && lt.devkitARM === '14.2.0-1' && lt.devkitPPC === '15.0.0-1' && !('devkitA64' in lt), 'toolchain latest versions; missing package left out');
+  check(Object.keys(await latestToolchains(offline)).length === 0, 'toolchains offline: none reported, no throw');
 
   // Failed updates: the old copy, and romdev's home folder, must survive every one.
   mkdirSync(join(dir, 'home'), { recursive: true });
@@ -70,6 +101,13 @@ try {
   const intact = () => installedVersion(dir) === '1.0.0' && existsSync(join(dir, 'home', 'keep')) && !existsSync(`${dir}.staging`);
   const rejects = (p: Promise<unknown>) => p.then(() => false, () => true);
 
+  const gles = join(dir, 'node_modules', 'native-gles');
+  mkdirSync(gles, { recursive: true });
+  writeFileSync(join(gles, 'package.json'), '{ "version": "0.6.1" }');
+  const warned: string[] = [];
+  await addGraphics(dir, (l) => warned.push(l), async () => new Response('tampered'));
+  check(warned[0]?.includes('checksum mismatch') && !existsSync(join(gles, 'dist')), 'tampered graphics download is not unpacked');
+  rmSync(gles, { recursive: true });
   check(await rejects(installRomdev('2.0.0', log, dir, { fetch: async () => { throw new Error('no network'); } })) && intact(), 'failed download changes nothing');
   check(await rejects(installRomdev('2.0.0', log, dir, { fetch: download, health: async () => { throw new Error('boom'); } })) && intact(), 'failed health check changes nothing');
   const lateFail = async (d: string) => {
@@ -80,6 +118,8 @@ try {
 
   await installRomdev('2.0.0', log, dir, { fetch: download, health: async () => {} });
   check(installedVersion(dir) === '2.0.0' && installedVersion(`${dir}.previous`) === '1.0.0', 'good update swaps and keeps the previous copy');
+  check(JSON.stringify(JSON.parse(readFileSync(join(dir, 'installed.json'), 'utf8')).pruned) === JSON.stringify(PRUNE), 'install records its prune list');
+  check(!PRUNE.includes('romdev-core-parallel-n64') && !PRUNE.includes('romdev-toolchain-mips-gcc') && PRUNE.includes('romdev-core-beetle-psx-hw'), 'N64 packages kept, PS1 core still pruned');
   check(!existsSync(join(dir, 'node_modules', 'romdev-core-gpgx')) && readFileSync(join(dir, 'node_modules', 'romdev-toolchain-m68k-gcc', 'index.js'), 'utf8').includes('finalizeGenesisRom'), 'prune and stub applied');
 
   let asked = '';

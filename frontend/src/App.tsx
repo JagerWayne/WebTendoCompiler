@@ -1,16 +1,17 @@
 import { Code2, FolderOpen, PlayCircle, ScrollText, ScanSearch, Wand2 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  api, fileUrl, post, readDoc, readFile, stream, SYSTEMS,
-  type FileInfo, type Health, type LogLine, type Project, type Region, type RomHeader, type System,
+  api, fileUrl, post, readDoc, readFile, stream, PLATFORMS, ROM_EXT, SETUP_FLAG, isClassic,
+  type Artifact, type ClassicSystem, type FileInfo, type Health, type Launcher, type LogLine, type Project, type Region, type RomHeader, type System, type ToolId,
 } from './api';
 import { ConsolePanel, type Status } from './components/ConsolePanel';
 import { MatchChip } from './components/cheatlib/MatchChip';
 import { importCheats, openCheats } from './cheats/store';
 import type { RegionId } from '../../shared/cheatTypes';
 import { Editor } from './components/Editor';
-import { Emulator, type Rom } from './components/Emulator';
+import { Emulator, type Built, type Rom } from './components/Emulator';
 import { FlagInputs, parseFlags, ToolchainSelect } from './components/FlagInputs';
+import { LauncherPath } from './components/LauncherPath';
 import { toolchainFor } from '../../shared/argv';
 import { Decompile, Files, isBinary } from './components/Files';
 import { Header, type Connection } from './components/Header';
@@ -18,11 +19,14 @@ import { OpcodePanel, TooltipToggle, type HelperHandle } from './components/Opco
 import { Pseudocode } from './components/Pseudocode';
 import { loadCpu } from './data/opcodes';
 import type { CpuSet } from './data/opcodes/types';
-import { DEFAULT_FORMAT, Inspector, type Binary } from './components/Inspector';
+import { formatFor, Inspector, type Binary } from './components/Inspector';
 import { Splitter } from './components/Splitter';
 import type { TileFormat } from '../../shared/tiles';
 
-const ROM_EXT: Record<System, string> = { nes: 'nes', snes: 'sfc', gb: 'gb', gbc: 'gbc', gba: 'gba' };
+/** Shown where a feature exists only for the five original consoles. */
+const classicOnly = (what: string, system: System) => (
+  <p role="status" className="p-3 text-muted">{what} is not available for {PLATFORMS[system].label} yet. It works only for NES, SNES, GB, GBC and GBA. Building and playing still work.</p>
+);
 
 const AiPanel = lazy(() => import('./components/ai/AiPanel').then((m) => ({ default: m.AiPanel })));
 
@@ -86,7 +90,12 @@ export function App() {
   const [stats, setStats] = useState<Region[]>([]);
   const [header, setHeader] = useState<RomHeader>();
   const [binary, setBinary] = useState<Binary | null>(null);
-  const [format, setFormat] = useState<TileFormat>(DEFAULT_FORMAT[system]);
+  const [format, setFormat] = useState<TileFormat>(formatFor(system));
+  const [built, setBuilt] = useState<Built | null>(null);
+  const [launcher, setLauncher] = useState<Launcher | null>(null);
+  // The original five: the only ones with disassembly, cheats, memory maps, tiles and ROM import.
+  const classic: ClassicSystem | null = isClassic(system) ? system : null;
+  const pseudoOn = pseudo && classic !== null;
 
   const busy = status.state === 'running';
   const log = useCallback((l: LogLine) => setLines((all) => [...all.slice(-1999), l]), []);
@@ -133,6 +142,11 @@ export function App() {
     return () => { alive = false; clearTimeout(timer); };
   }, []);
 
+  // Null when the server has no launcher: the local-emulator controls then stay hidden.
+  useEffect(() => {
+    if (connection === 'online') api<Launcher>('launcher').then(setLauncher, () => setLauncher(null));
+  }, [connection]);
+
   const server = safe(async (action: 'restart' | 'stop') => {
     if (!confirm(action === 'stop' ? 'Stop the server? You will need start.bat to run it again.' : 'Restart the server?')) return;
     await post(`server/${action}`);
@@ -168,14 +182,14 @@ export function App() {
   const openProject = async (p: Project, file?: string) => {
     if (doc) await save(doc);
     // The running game belongs to the previous project: its cheats and suggestions must not follow.
-    if (p.name !== project?.name) { setRom(null); setRun(0); }
+    if (p.name !== project?.name) { setRom(null); setRun(0); setBuilt(null); }
     setProject(p);
     setSystem(p.system);
     setCompare(null);
     const list = await api<FileInfo[]>(`projects/${encodeURIComponent(p.name)}`);
     setFiles(list);
     const meta = list.some((f) => f.name === 'project.json') ? JSON.parse(decode(await readFile(p.name, 'project.json'))) : {};
-    const tiles = meta.tiles ?? DEFAULT_FORMAT[p.system];
+    const tiles = meta.tiles ?? formatFor(p.system);
     const cOnly = list.some((f) => f.name.endsWith('.c')) && !list.some((f) => f.name.endsWith('.asm'));
     setRomdevProject(meta.toolchain === 'romdev');
     setProjectChain((meta.toolchain ?? (cOnly ? 'gbdk' : 'rgbds')) === 'gbdk' ? 'gbdk' : 'rgbds');
@@ -213,7 +227,8 @@ export function App() {
     if (next) return openProject(next);
     if (doc) await save(doc);
     setRom(null); setRun(0);
-    setProject(null); setFiles([]); setDoc(null); setCompare(null); setHeader(undefined); setStats([]); setFormat(DEFAULT_FORMAT[s]);
+    setProject(null); setFiles([]); setDoc(null); setCompare(null); setHeader(undefined); setStats([]); setFormat(formatFor(s));
+    setBuilt(null);
   });
 
   // ---- build, play, decompile ----
@@ -228,24 +243,42 @@ export function App() {
     const [as, ld] = [parseFlags(chain, 'compile', advanced ? asFlags : ''), parseFlags(chain, 'link', advanced ? ldFlags : '')];
     const problems = [...as.errors, ...ld.errors];
     if (problems.length) throw new Error(`Flags not allowed: ${problems.join('; ')}`);
-    const r = await stream<{ ok: boolean; url?: string; size?: number; stats: Region[]; header?: RomHeader }>(
+    const r = await stream<{ ok: boolean; jobId: string; url?: string; size?: number; stats?: Region[]; header?: RomHeader; artifacts?: Artifact[]; preview?: string }>(
       'compile',
       JSON.stringify({ system: project.system, project: project.name, asFlags: as.argv, ldFlags: ld.argv }),
       log,
     );
-    if (!r.ok || !r.url) {
+    if (!r.ok) {
       setStatus({ state: 'error', text: 'Build failed' });
       setLower('Log');
       setTab('Logs');
       return;
     }
-    setStats(r.stats);
+    const artifacts = r.artifacts ?? [];
+    const label = `${project.name} (${(artifacts[0]?.size ?? r.size ?? 0).toLocaleString()} bytes)`;
+    setStats(r.stats ?? []);
     setHeader(r.header);
-    const next: Rom = { url: r.url, system: project.system, label: `${project.name} (${r.size!.toLocaleString()} bytes)` };
-    setRom(next);
-    setBinary({ label: r.url.split('/').pop()!, data: new Uint8Array(await (await fetch(r.url)).arrayBuffer()) });
+    setBuilt({ system: project.system, jobId: r.jobId, artifacts, label });
+    // Export-only targets (no core) get the artifact card instead of a player.
+    if (PLATFORMS[project.system].core) {
+      // Classic builds without a preview field play the ROM itself.
+      const preview = r.preview ?? (classic ? r.url?.split('/').pop() : undefined);
+      if (!preview) throw new Error('The build has no preview to play');
+      const url = `/builds/${r.jobId}/${preview}`;
+      setRom({ url, system: project.system, label });
+      if (classic) setBinary({ label: preview, data: new Uint8Array(await (await fetch(url)).arrayBuffer()) });
+    } else {
+      setRom(null);
+      setRun(0);
+    }
     setStatus({ state: 'ok', text: 'Build succeeded' });
     if (andPlay) play();
+  });
+
+  const openLocal = safe(async (name: string) => {
+    if (!built) return;
+    await post('launcher/open', { system: built.system, jobId: built.jobId, name });
+    setStatus({ state: 'ok', text: `Opened ${name} in the local emulator` });
   });
 
   const decompileRom = safe(async (file: File) => {
@@ -261,6 +294,7 @@ export function App() {
     await refreshProjects();
     await openProject({ name: r.project, system: r.header.system });
     setRom({ url: r.url, system: r.header.system, label: file.name });
+    setBuilt(null);
     setRun(0);
     setStats([]);
     setBinary({ label: file.name, data: new Uint8Array(await file.arrayBuffer()) });
@@ -268,10 +302,10 @@ export function App() {
   });
 
   const handheld = system === 'gb' || system === 'gbc';
-  const tool = handheld && project && projectChain === 'gbdk' ? 'gbdk' : system;
+  const tool: ToolId = handheld && project && projectChain === 'gbdk' ? 'gbdk' : PLATFORMS[system].tool;
   // A ROM's name without the build's byte count; it identifies cheats when there is no project.
   const romName = rom?.label.replace(/ \([\d,.]+ bytes\)$/, '') ?? project?.name;
-  useEffect(() => openCheats(system, project?.name, romName), [system, project?.name, romName]);
+  useEffect(() => { if (classic) openCheats(classic, project?.name, romName); }, [classic, project?.name, romName]);
   const missing = health && !health.toolchains[tool];
   /** Records the language choice in project.json; sources are not converted. */
   const changeChain = safe(async (chain: 'rgbds' | 'gbdk') => {
@@ -355,7 +389,8 @@ export function App() {
           setDoc((now) => (now === d ? { ...d, ...fresh } : now));
         }
       }
-      const rom = list.find((f) => f.name === `game.${ROM_EXT[project.system]}`);
+      // Only the classic consoles auto-play an agent's build; newer targets play from the build button.
+      const rom = isClassic(project.system) ? list.find((f) => f.name === `game.${ROM_EXT[project.system]}`) : undefined;
       const seen = builtRom.current;
       builtRom.current = { project: name, mtime: rom?.mtime ?? 0 };
       if (rom && seen?.project === name && rom.mtime !== seen.mtime) {
@@ -399,12 +434,12 @@ export function App() {
     >
       <Header
         system={system} health={health} connection={connection} advanced={advanced}
-        canBuild={!!project && !busy} download={rom?.url}
+        canBuild={!!project && !busy} download={built?.artifacts[0] ? `/builds/${built.jobId}/${encodeURIComponent(built.artifacts[0].name)}` : rom?.url}
         onSystem={switchSystem} onAdvanced={setAdvanced} onBuild={build} onServer={server} onAi={() => setAi(true)}
       />
       {missing && (
         <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-line bg-raised px-3 py-2 text-warn">
-          {SYSTEMS.find((s) => s.id === system)!.label} tools are not installed. Run <code>setup.bat -{tool === 'gbc' ? 'GB' : tool.toUpperCase()}</code> or
+          {PLATFORMS[system].label} tools are not installed. Run <code>setup.bat -{SETUP_FLAG[tool]}</code> or
           <button className="btn text-ink" disabled={busy} onClick={install}>Install now</button>
         </div>
       )}
@@ -425,10 +460,10 @@ export function App() {
         </div>
       )}
 
-      {ai && (
+      {ai && classic && (
         <Suspense fallback={null}>
           <AiPanel
-            system={system} project={project?.name} onClose={() => setAi(false)}
+            system={classic} project={project?.name} onClose={() => setAi(false)}
             onCreated={safe(async (name: string) => {
               const created = (await refreshProjects()).find((p) => p.name === name);
               if (created) await openProject(created);
@@ -437,7 +472,7 @@ export function App() {
         </Suspense>
       )}
 
-      <MatchChip system={system} romName={romName} onLoad={(entries) => { importCheats(entries); setLower('Cheats'); setTab('Cheats'); }} />
+      {classic && <MatchChip system={classic} romName={romName} onLoad={(entries) => { importCheats(entries); setLower('Cheats'); setTab('Cheats'); }} />}
 
       <main className="workspace flex-1" style={columns}>
         <div className="flex min-h-0 flex-col" {...hidden('Files', 'Decompile')}>
@@ -457,7 +492,7 @@ export function App() {
             </div>
           )}
           <div className={tab === 'Files' ? 'max-lg:hidden' : ''}>
-            <Decompile busy={busy} onRom={decompileRom} />
+            {classic ? <Decompile busy={busy} onRom={decompileRom} /> : classicOnly('ROM import', system)}
           </div>
         </div>
         <Splitter axis="x" label="Resize file list" value={left} min={160} max={420} onChange={setLeft} />
@@ -466,14 +501,14 @@ export function App() {
           <div className="panel-title">
             <span className="truncate normal-case">{doc ? `${doc.file}${doc.dirty ? ' • unsaved' : ''}` : 'Editor'}</span>
             <span className="ml-auto"><TooltipToggle on={tooltips} onChange={setTooltips} /></span>
-            {advanced && project && (
+            {advanced && project && classic && (
               <span role="group" aria-label="Right pane" className="flex normal-case">
                 {([['Assembly', false], ['Pseudocode', true]] as const).map(([name, on]) => (
                   <button key={name} className={`btn px-2 py-0.5 text-xs ${pseudo === on ? 'border-accent text-accent' : ''}`} aria-pressed={pseudo === on} onClick={() => setPseudo(on)}>{name}</button>
                 ))}
               </span>
             )}
-            {advanced && project && !pseudo && (
+            {advanced && project && !pseudoOn && (
               <select
                 className="field py-0.5 normal-case" aria-label="Compare with file" value={compare?.file ?? ''}
                 onChange={safe(async (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -498,15 +533,15 @@ export function App() {
                   onDetails={(found) => helper.current?.show(found)}
                   onToggleTooltips={() => setTooltips(!tooltips)}
                   onToggleHelper={() => helper.current?.toggle()}
-                  onWord={advanced && pseudo ? (word) => setPicked({ word }) : undefined}
+                  onWord={advanced && pseudoOn ? (word) => setPicked({ word }) : undefined}
                 />
               </div>
-              {advanced && pseudo && project && (
+              {advanced && pseudoOn && project && classic && (
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col border-line md:border-l">
                   <Pseudocode project={project.name} system={project.system} selection={picked} />
                 </div>
               )}
-              {advanced && !pseudo && compare && (
+              {advanced && !pseudoOn && compare && (
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col border-line md:border-l">
                   <Editor key={compare.file} file={compare.file} text={compare.text} system={system} readOnly />
                 </div>
@@ -514,7 +549,7 @@ export function App() {
             </div>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-muted">
-              <p>Start with a working {system.toUpperCase()} game, or drop a ROM to take it apart.</p>
+              <p>Start with a working {PLATFORMS[system].label} game{classic ? ', or drop a ROM to take it apart.' : '.'}</p>
               <button className="btn btn-primary" disabled={connection !== 'online'} onClick={safe(() => newProject(system))}>Create a starter project</button>
             </div>
           )}
@@ -522,6 +557,7 @@ export function App() {
             ref={helper} system={system} cpu={cpu} assembly={!doc || /\.(s|asm|inc)$/i.test(doc.file)}
             tooltips={tooltips} onTooltips={setTooltips} height={helpHeight} onHeight={setHelpHeight} open={helpOpen} onOpen={setHelpOpen}
           />
+          {advanced && launcher?.allowed && <LauncherPath key={system} system={system} launcher={launcher} onSaved={setLauncher} />}
           {advanced && (
             <FlagInputs toolchain={toolchainFor(system, projectChain)} asFlags={asFlags} ldFlags={ldFlags} onAsFlags={setAsFlags} onLdFlags={setLdFlags} />
           )}
@@ -530,7 +566,7 @@ export function App() {
 
         <div className="flex min-h-0 min-w-0 flex-col" {...hidden('Play', 'Logs', 'Cheats')}>
           <div className={`min-h-0 flex-1 ${tab === 'Logs' || tab === 'Cheats' ? 'max-lg:hidden' : ''}`}>
-            <Emulator rom={rom} run={run} onPlay={play} onStop={() => setRun(0)} />
+            <Emulator rom={rom} run={run} onPlay={play} onStop={() => setRun(0)} built={built} launcher={launcher} onOpen={openLocal} />
           </div>
           <Splitter axis="y" label="Resize log and inspector" value={bottom} min={120} max={600} direction={-1} onChange={setBottom} />
           <div className={`flex min-h-0 flex-col lg:h-[var(--bottom)] ${tab === 'Play' ? 'max-lg:hidden' : 'max-lg:flex-1'}`} style={{ '--bottom': `${bottom}px` } as CSSProperties}>
@@ -541,11 +577,12 @@ export function App() {
             </div>
             <div className="min-h-0 flex-1">
               {lower === 'Log' ? <ConsolePanel lines={lines} status={status} onJump={jump} />
+                : !classic ? classicOnly(lower === 'Inspector' ? 'The inspector (disassembly, tiles, memory)' : 'Cheats', system)
                 : lower === 'Inspector' ? <Inspector header={header} binary={binary} stats={stats} format={format} advanced={advanced} jump={jumpTo} />
                 : (
                   <Suspense fallback={<p role="status" className="p-3 text-muted">Loading cheats…</p>}>
                   <Cheats
-                    system={system} project={project?.name} romKey={romName} romName={romName} advanced={advanced}
+                    system={classic} project={project?.name} romKey={romName} romName={romName} advanced={advanced}
                     onJump={(region, offset) => { setJumpTo({ region, offset }); setLower('Inspector'); setTab('Logs'); }}
                   />
                   </Suspense>

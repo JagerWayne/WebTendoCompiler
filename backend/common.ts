@@ -5,14 +5,29 @@ export const ROOT = resolve(import.meta.dir, '..');
 export const PROJECTS = join(ROOT, 'projects');
 export const BUILDS = join(ROOT, 'builds');
 
-export type System = 'nes' | 'snes' | 'gb' | 'gbc' | 'gba';
-export const SYSTEMS: System[] = ['nes', 'snes', 'gb', 'gbc', 'gba'];
-export const ROM_EXT: Record<System, string> = { nes: 'nes', snes: 'sfc', gb: 'gb', gbc: 'gbc', gba: 'gba' };
+export { CLASSIC, isClassic, ROM_EXT, SYSTEMS, type ClassicSystem, type System } from '../shared/platforms';
+import type { System } from '../shared/platforms';
 
 export type Log = (line: string, stream?: 'out' | 'err' | 'cmd') => void;
 
 const tool = (...p: string[]) => join(ROOT, 'toolchain', ...p);
+/** devkitPro lives in the portable MSYS2 under toolchain\devkitpro. */
+export const DEVKITPRO = tool('devkitpro', 'msys64', 'opt', 'devkitpro');
+const dkp = (dir: string, lib: string, flag: string) => ({
+  dir: join(DEVKITPRO, dir, 'bin'),
+  marker: join(DEVKITPRO, ...lib.split('/')),
+  flag,
+});
+
 export const TOOLS = {
+  n64: { dir: tool('n64', 'bin'), marker: tool('n64', 'mips64-elf', 'lib', 'libdragon.a'), flag: '-N64' },
+  vb: { dir: tool('vb', 'bin'), marker: tool('vb', 'bin', 'v810-gcc.exe'), flag: '-VB' },
+  nds: dkp('devkitARM', 'libnds/lib/libnds9.a', '-NDS'),
+  '3ds': dkp('devkitARM', 'libctru/lib/libctru.a', '-3DS'),
+  gc: dkp('devkitPPC', 'libogc/lib/cube/libogc.a', '-GC'),
+  wii: dkp('devkitPPC', 'libogc/lib/wii/libogc.a', '-Wii'),
+  wiiu: dkp('devkitPPC', 'wut/lib/libwut.a', '-WiiU'),
+  switch: dkp('devkitA64', 'libnx/lib/libnx.a', '-Switch'),
   nes: { dir: tool('nes', 'bin'), marker: tool('nes', 'bin', 'ca65.exe'), flag: '-NES' },
   snes: { dir: tool('snes', 'bin'), marker: tool('snes', 'bin', 'ca65.exe'), flag: '-SNES' },
   gb: { dir: tool('gb', 'rgbds'), marker: tool('gb', 'rgbds', 'rgbasm.exe'), flag: '-GB' },
@@ -48,14 +63,14 @@ export function safeJoin(base: string, rel: string): string {
 export const killTree = (pid: number) => Bun.spawnSync(['taskkill', '/pid', String(pid), '/t', '/f']);
 
 /** Runs a tool with no shell, streams lines, kills the process tree on timeout. Returns the exit code. */
-export async function run(argv: string[], cwd: string, log: Log, timeoutMs = 60_000): Promise<number> {
+export async function run(argv: string[], cwd: string, log: Log, timeoutMs = 60_000, env: Record<string, string> = {}): Promise<number> {
   log([argv[0].split(/[\\/]/).pop(), ...argv.slice(1)].join(' ').replaceAll(ROOT, '.'), 'cmd');
   const win = process.env.SystemRoot ?? 'C:\\Windows';
   const proc = Bun.spawn(argv, {
     cwd,
     stdout: 'pipe',
     stderr: 'pipe',
-    env: { SystemRoot: win, PATH: `${resolve(argv[0], '..')};${win}\\System32`, TEMP: cwd, TMP: cwd },
+    env: { SystemRoot: win, PATH: `${resolve(argv[0], '..')};${win}\\System32`, TEMP: cwd, TMP: cwd, ...env },
   });
   let timedOut = false;
   const timer = setTimeout(() => ((timedOut = true), killTree(proc.pid)), timeoutMs);

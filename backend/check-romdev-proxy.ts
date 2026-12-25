@@ -49,19 +49,23 @@ try {
   };
 
   if (!live) {
-    for (const p of ['nes', 'snes', 'gb', 'gbc', 'gba']) {
+    for (const p of ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64']) {
       await allow(`platform ${p}`, call('build', { output: 'rom', platform: p, sourcePath: `${P}/main.c` }));
       await allow(`fork ${p}/platformer`, call('examples', { op: 'fork', example: `${p}/platformer`, name: 'g', path: `${P}/new` }));
     }
-    for (const p of ['n64', 'genesis', 'ps1', 'dreamcast', 'pico-8', 'pico8', 'megadrive', 'GBA']) {
+    for (const p of ['nds', 'vb', 'pocket', 'megaduck', 'genesis', 'ps1', 'dreamcast', 'pico-8', 'pico8', 'megadrive', 'GBA']) {
       await refuse(`platform ${p}`, call('build', { output: 'rom', platform: p, path: P }));
       await refuse(`fork ${p}/x`, call('examples', { op: 'fork', example: `${p}/x`, name: 'g', path: P }));
     }
     await refuse('nested platform', call('input', { op: 'sequence', steps: [{ platform: 'genesis' }] }));
-    await refuse('platform inside a JSON string', call('frame', { op: 'step', auto: '{"platform":"n64"}' }));
+    await refuse('platform inside a JSON string', call('frame', { op: 'step', auto: '{"platform":"ps1"}' }));
     await refuse('importArt source platform', call('importArt', { from: 'rom', sourcePlatform: 'genesis', sourceRom: `${P}/a.nes` }));
     await refuse('recompile', call('disasm', { target: 'recompile', path: `${P}/a.nes` }));
-    await refuse('foreign ROM file', call('disasm', { target: 'rom', path: `${P}/a.z64` }));
+    await refuse('foreign ROM file', call('disasm', { target: 'rom', path: `${P}/a.nds` }));
+    await refuse('PS1 disc image', call('disasm', { target: 'rom', path: `${P}/a.cue` }));
+    await allow('N64 ROM file', call('disasm', { target: 'rom', path: `${P}/a.z64` }));
+    await refuse('N64 ROM in a GBA project', call('loadMedia', { platform: 'gba', path: `${P}/a.z64` }), 'zz-proxy-check');
+    await allow('N64 core', call('loadMedia', { platform: 'n64', core: 'parallel_n64', path: `${P}/a.z64` }));
     await refuse('foreign ROM as gba', call('loadMedia', { platform: 'gba', path: `${P}/a.md` }));
     await refuse('foreign audio target', call('encodeAudio', { target: 'xgm2' }));
     await refuse('second core for another console', call('loadMedia', { platform: 'snes', core: 'flycast', path: `${P}/a.sfc` }));
@@ -79,7 +83,7 @@ try {
     await refuse('frame map path', call('frame', { op: 'cycles', map: `${outside}/x.map` }));
     await refuse('examples fork outside', call('examples', { op: 'fork', example: 'gba/platformer', name: 'g', path: 'C:/Temp/x' }));
     await refuse('fork without a console', call('examples', { op: 'fork', example: 'platformer', name: 'g', path: P }));
-    await refuse('a batch with one bad call', [call('host', { op: 'pause' }), call('build', { output: 'rom', platform: 'n64' }, 2)]);
+    await refuse('a batch with one bad call', [call('host', { op: 'pause' }), call('build', { output: 'rom', platform: 'ps1' }, 2)]);
     await refuse('resources/read', { jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: 'file:///c:/x' } });
     await refuse('a missing project', call('host', { op: 'pause' }), 'zz-none');
 
@@ -105,9 +109,9 @@ try {
       const text = await (await send({ jsonrpc: '2.0', id: 7, method: 'tools/list' })).text();
       check(!text.includes('decomp') && !text.includes('genesis') && text.includes('"nes"') && (!sse || text.startsWith('event: message\ndata: ')), `filters tools/list (${sse ? 'SSE' : 'JSON'})`, text);
     }
-    reply = () => Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ platforms: [{ platform: 'nes' }, { platform: 'n64' }], ids: ['gb/puzzle', 'genesis/shmup'], fork: { example: 'amiga/platformer' }, examples: [{ example: 'c64/racing' }] }) }] } });
+    reply = () => Response.json({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify({ platforms: [{ platform: 'nes' }, { platform: 'n64' }, { platform: 'ps1' }], ids: ['gb/puzzle', 'genesis/shmup'], fork: { example: 'amiga/platformer' }, examples: [{ example: 'c64/racing' }] }) }] } });
     const text = await (await send(call('platform', { op: 'list' }))).text();
-    check(text.includes('gb/puzzle') && !text.includes('n64') && !text.includes('genesis') && !text.includes('amiga') && !text.includes('c64'), 'filters listing results', text);
+    check(text.includes('gb/puzzle') && text.includes('n64') && !text.includes('ps1') && !text.includes('genesis') && !text.includes('amiga') && !text.includes('c64'), 'filters listing results', text);
 
     fake!.stop(true);
     check((await send(call('host', { op: 'pause' }))).status === 503, 'reports 503 when romdev is down');
@@ -122,9 +126,9 @@ try {
     const names = list.result.tools.map((t: any) => t.name);
     check(names.includes('build') && !names.includes('decomp') && !names.includes('wasm'), 'live: tools/list filtered', names.join(' '));
     const platforms = JSON.stringify(await rpc(call('platform', { op: 'list', slim: true }, 3)));
-    check(platforms.includes('snes') && !/"(platform|id)\\?":\\?"(genesis|n64|ps1|pico8)/.test(platforms), 'live: platform list filtered', platforms);
+    check(platforms.includes('snes') && !/"(platform|id)\\?":\\?"(genesis|ps1|pico8)/.test(platforms), 'live: platform list filtered', platforms);
     const examples = JSON.stringify(await rpc(call('examples', { op: 'list' }, 6)));
-    check(examples.includes('gba/platformer') && !/(genesis|n64|c64|amiga|pico8)\//.test(examples), 'live: examples list filtered', examples.match(/.{80}(genesis|n64|c64|amiga|pico8)\//)?.[0]);
+    check(examples.includes('gba/platformer') && !/(genesis|ps1|c64|amiga|pico8)\//.test(examples), 'live: examples list filtered', examples.match(/.{80}(genesis|ps1|c64|amiga|pico8)\//)?.[0]);
     for (const p of ['nes', 'snes', 'gb', 'gbc', 'gba']) {
       const fork = await rpc(call('examples', { op: 'fork', example: `${p}/platformer`, name: 'g', path: `${P}/${p}` }, 4));
       const built = JSON.stringify(await rpc(call('build', { output: 'run', platform: p, path: `${P}/${p}`, outputPath: `${P}/${p}.${p === 'snes' ? 'sfc' : p}` }, 5)));

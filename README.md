@@ -1,7 +1,7 @@
 # WebTendoCompiler
 
 A portable retro console IDE for Windows. Write, build, take apart, play, cheat on and AI-assist games for
-**NES, SNES, Game Boy, Game Boy Color and Game Boy Advance**, all in the browser.
+**15 Nintendo platforms**, from the NES to the Switch, all driven from the browser.
 
 Every tool, cache and project stays inside this folder. Nothing is installed system-wide: no changes to
 `PATH`, the registry or AppData. Delete the folder and it is gone.
@@ -46,7 +46,7 @@ Every tool, cache and project stays inside this folder. Nothing is installed sys
 | Inspector | ROM header, bank usage, tiles, and the running game's memory |
 | Cheats | Memory search, freeze and poke, code converter, import/export, downloadable library |
 | Phone access | Optional, PIN protected, with QR code |
-| AI agents | Optional romdev MCP tools and OpenCode integration, limited to the five consoles |
+| AI agents | Optional romdev MCP tools and OpenCode integration, limited to NES, SNES, GB, GBC and GBA |
 
 ### Console support
 
@@ -57,6 +57,27 @@ Every tool, cache and project stays inside this folder. Nothing is installed sys
 | Game Boy / Color | SM83 assembly, or C with `-GBDK` | RGBDS 1.0.4, or GBDK-2020 4.6.0 | gambatte |
 | Game Boy Advance | C and ARM/Thumb assembly | Arm GNU GCC 15.2.1 | mGBA |
 
+### More platforms
+
+| Platform | Language | Build tools | Output | In the browser |
+|---|---|---|---|---|
+| Analogue Pocket | C | GBDK-2020 4.6.0 | `.pocket` | Game Boy preview build |
+| Mega Duck | C | GBDK-2020 4.6.0 | `.bin` | Game Boy preview build |
+| Virtual Boy | C, V810 assembly | GCC 4.9.4 (VUEngine) | `.vb` | beetle_vb |
+| Nintendo DS | C/C++ | devkitARM + libnds | `.nds` | No: download or local emulator |
+| Nintendo 3DS | C/C++ | devkitARM + libctru, makerom | `.3dsx`, `.cia` | No |
+| Nintendo 64 | C/C++ | libdragon, MIPS64 GCC | `.z64` | No: download or local emulator |
+| GameCube, Wii | C/C++ | devkitPPC + libogc | `.dol` | No |
+| Wii U | C/C++ | devkitPPC + wut | `.rpx`, `.wuhb` | No |
+| Switch | C/C++ | devkitA64 + libnx | `.nro` | No |
+
+DS and N64 are export-only because the EmulatorJS 4.2.3 cores showed a blank screen for current
+libnds and libdragon builds. Disassembly, cheats, memory and tile tools cover only NES, SNES, GB, GBC and GBA.
+`.iso` and `.n64` images are not produced. Under **Advanced**, on the host machine only, you can set the path of a
+desktop emulator (`.exe`) per platform and launch a build with it.
+
+The SDKs live in `toolchain\` (devkitPro inside its own portable MSYS2). Your `PATH` and registry are not touched.
+
 AI-created projects use romdev's own toolchains instead (see [AI agents](#ai-agents-romdev-and-opencode)).
 
 ## Requirements
@@ -64,7 +85,7 @@ AI-created projects use romdev's own toolchains instead (see [AI agents](#ai-age
 - Windows 10 or 11, 64-bit, with the built-in `curl.exe`, `tar.exe` and PowerShell.
 - An internet connection for setup. The app runs offline afterwards.
 - A current browser (Edge, Chrome or Firefox).
-- Disk space: about 500 MB for the five consoles. The optional parts add up to about 700 MB more.
+- Disk space: about 7 GB for the full suite; `-Minimal` needs about 500 MB.
 - For **Launch OpenCode** only: the [OpenCode](https://opencode.ai) CLI, installed separately.
 
 ## Quick start
@@ -94,17 +115,21 @@ cd WebTendoCompiler
 .\setup.bat -All
 ```
 
-With no console flag, setup installs all five consoles and none of the optional parts. Already installed
-tools are skipped, and the frontend is rebuilt each run.
+With no flag, setup installs every platform, the decompiler and romdev (not the cheat pack). Already installed
+tools are skipped, interrupted downloads resume, and the frontend is rebuilt each run. `-Check` only reports
+what is installed.
 
 | Flag | Installs |
 |---|---|
 | `-NES` `-SNES` `-GB` `-GBA` | Tools for that console only (`-GB` covers Game Boy and Color) |
-| `-GBDK` | C for Game Boy and Game Boy Color (GBDK-2020) |
+| `-N64` `-NDS` `-VB` `-3DS` `-GC` `-Wii` `-WiiU` `-Switch` | Tools for that platform only |
+| `-GBDK` `-Pocket` `-MegaDuck` | GBDK-2020: C for GB/GBC, Analogue Pocket and Mega Duck |
+| `-Minimal` | NES, SNES, GB/GBC and GBA only |
+| `-Check` | Report what is installed; change nothing |
 | `-Decompiler` | Rizin + rz-ghidra for pseudocode (about 140 MB) |
 | `-Cheats` | The libretro cheat pack, five consoles only (about 40 MB download) |
 | `-Romdev` | romdev MCP server for AI agents (about 330 MB) |
-| `-All` | Everything above |
+| `-All` | The full suite plus the cheat pack |
 | `-Force` | With `-Cheats` or `-Romdev`: download and install again |
 | `-NoFrontend` | Skip rebuilding the web app |
 
@@ -354,7 +379,7 @@ Self-checks live in `backend/check*.ts`. Some need the matching tools installed.
 
 | Script | Covers |
 |---|---|
-| `check` | Builds and round-trips all five consoles |
+| `check` | Builds every template; round-trips NES, SNES, GB, GBC and GBA |
 | `check-opcodes`, `check-flags` | Opcode data, flag rules |
 | `check-snes`, `check-gba`, `check-pseudocode` | Disassembly and pseudocode |
 | `check-lan` | PIN, token and host rules |

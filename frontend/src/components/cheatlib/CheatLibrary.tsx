@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight, Download, RefreshCw, Trash2, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { CheatEntry } from '../../../../shared/cheatTypes';
-import { api, SYSTEMS, type System } from '../../api';
+import { api, CLASSIC, PLATFORMS, type System } from '../../api';
 import { cancelDownload, download, loadFile, remove, useLibrary, type CheatFile, type DbStatus, type Found } from './store';
 
 const REGIONS = ['USA', 'Europe', 'Japan', 'World'];
@@ -116,7 +116,7 @@ function Browser({ system, romName, onImport }: Props) {
       />
       <div className="flex flex-wrap gap-2">
         <select className="field flex-1 text-xs" aria-label="Console" value={chosen} onChange={(e) => { setChosen(e.target.value as System); reset(); }}>
-          {SYSTEMS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          {CLASSIC.map((s) => <option key={s} value={s}>{PLATFORMS[s].label}</option>)}
         </select>
         <select className="field flex-1 text-xs" aria-label="Region" value={region} onChange={(e) => { setRegion(e.target.value); reset(); }}>
           <option value="">All regions</option>

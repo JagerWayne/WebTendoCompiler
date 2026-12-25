@@ -1,5 +1,6 @@
 // Contract shared by the cheat codes, memory bridge, scanner and UI.
-export type CheatSystem = 'nes' | 'snes' | 'gb' | 'gbc' | 'gba';
+import type { ClassicSystem } from './platforms';
+export type CheatSystem = ClassicSystem;
 export type RegionId = 'wram' | 'iwram' | 'sram' | 'hram' | 'vram' | 'oam';
 export type Width = 8 | 16 | 32;
 

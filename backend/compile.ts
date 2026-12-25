@@ -2,7 +2,9 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statS
 import { dirname, join } from 'node:path';
 import { checkFlags, toolchainFor, type FlagProblem, type Toolchain } from '../shared/argv';
 import { callTool } from './romdev/manager';
-import { BUILDS, requireTool, ROM_EXT, run, safeJoin, type Log, type System } from './common';
+import { BUILDS, requireTool, ROM_EXT, run, safeJoin, TOOLS, type Log, type System } from './common';
+import { buildNative, isNative } from './native';
+import { PLATFORMS } from '../shared/platforms';
 
 export type SourceFile = { name: string; content: string; base64?: boolean };
 export type CompileRequest = {
@@ -13,7 +15,13 @@ export type CompileRequest = {
   ldFlags?: string[];
 };
 export type Region = { region: string; used: number; size: number };
-export type CompileResult = { ok: boolean; jobId: string; rom?: string; size?: number; stats: Region[] };
+export type Artifact = { name: string; size: number; sha256: string };
+export type CompileResult = {
+  ok: boolean; jobId: string; rom?: string; size?: number; stats: Region[];
+  artifacts?: Artifact[];
+  /** File in the job folder to play in the browser; absent for export-only targets. */
+  preview?: string;
+};
 
 export class FlagError extends Error {
   constructor(readonly flags: (FlagProblem & { field: 'asFlags' | 'ldFlags' })[]) {
@@ -94,18 +102,25 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
   const handheld = system === 'gb' || system === 'gbc';
   const chain = toolchainFor(system, meta.toolchain ?? (handheld && ext('c').length && !ext('asm').length ? 'gbdk' : undefined));
   const { asFlags, ldFlags } = safeFlags(chain, req.asFlags, req.ldFlags);
-  const tools = requireTool(chain === 'gbdk' ? 'gbdk' : system);
+  const tools = requireTool(chain === 'gbdk' ? 'gbdk' : (PLATFORMS[system].tool as keyof typeof TOOLS));
   const rom = `game.${ROM_EXT[system]}`;
   const exe = (n: string) => join(tools.dir, n);
-  const step = async (argv: string[]) => (await run(argv, dir, log)) === 0;
+  const step = async (argv: string[], env?: Record<string, string>) => (await run(argv, dir, log, 120_000, env)) === 0;
   const fail = (): CompileResult => ({ ok: false, jobId: id, stats: [] });
   const need = (list: string[], what: string) => {
     if (!list.length) throw new Error(`No ${what} file in the project`);
     return list;
   };
   let stats: Region[] = [];
+  let outputs = [rom];
 
-  if (system === 'nes' || system === 'snes') {
+  if (isNative(system)) {
+    const sources = need(ext('c', 'cpp', 's'), '.c, .cpp or .s source');
+    const script = system === 'vb' ? need(ext('ld'), 'linker .ld')[0] : undefined;
+    const built = await buildNative(system, { dir, sources, script, asFlags, ldFlags, step });
+    if (!built) return fail();
+    outputs = built;
+  } else if (system === 'nes' || system === 'snes') {
     const sources = need(ext('s', 'asm'), '.s source');
     const cfg = need(ext('cfg'), 'linker .cfg')[0];
     const cpu = system === 'snes' ? ['--cpu', '65816'] : [];
@@ -119,8 +134,12 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
     stats = ld65Stats(readFileSync(join(dir, cfg), 'utf8'), readFileSync(join(dir, 'map.txt'), 'utf8'));
   } else if (chain === 'gbdk') {
     const sources = [...need(ext('c'), '.c source'), ...ext('s')];
+    const port = system === 'pocket' ? ['-msm83:ap'] : system === 'megaduck' ? ['-msm83:duck'] : [];
     const colour = system === 'gbc' ? ['-Wm-yC'] : [];
-    if (!(await step([exe('lcc.exe'), ...colour, '-Wm-ynWEBTENDO', ...asFlags, ...ldFlags, '-o', rom, ...sources]))) return fail();
+    const lcc = (flags: string[], out: string) => step([exe('lcc.exe'), ...flags, '-Wm-ynWEBTENDO', ...asFlags, ...ldFlags, '-o', out, ...sources]);
+    if (!(await lcc([...port, ...colour], rom))) return fail();
+    // No browser core runs these two ports' registers, so preview the same source built for Game Boy.
+    if (port.length && !(await lcc([], 'game.gb'))) return fail();
   } else if (handheld) {
     const sources = names.includes('game.asm') ? ['game.asm'] : need(ext('asm'), '.asm source');
     const objects: string[] = [];
@@ -135,7 +154,7 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
       if (!(await step([exe('rgbfix.exe'), '-v', '-p', '0xFF', '-t', 'WEBTENDO', ...colour, rom]))) return fail();
     }
     stats = rgbStats(readFileSync(join(dir, 'map.txt'), 'utf8'));
-  } else {
+  } else if (system === 'gba') {
     const sources = need(ext('c', 's'), '.c or .s source');
     const script = need(ext('ld'), 'linker .ld')[0];
     const gcc = exe('arm-none-eabi-gcc.exe');
@@ -161,7 +180,12 @@ export async function compile(req: CompileRequest, log: Log): Promise<CompileRes
     else fixGbaHeader(data);
     writeFileSync(path, data);
   }
-  return { ok: true, jobId: id, rom, size: statSync(path).size, stats };
+  const artifacts = outputs.map((name) => {
+    const data = readFileSync(join(dir, name));
+    return { name, size: data.length, sha256: new Bun.CryptoHasher('sha256').update(data).digest('hex') };
+  });
+  const preview = system === 'megaduck' || system === 'pocket' ? 'game.gb' : PLATFORMS[system].core ? rom : undefined;
+  return { ok: true, jobId: id, rom, size: statSync(path).size, stats, artifacts, preview };
 }
 
 export function fixSnesChecksum(rom: Buffer) {

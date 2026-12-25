@@ -1,7 +1,7 @@
 // Cheat list and search state. It lives outside React because the panel unmounts when tabs switch.
 import { useSyncExternalStore } from 'react';
 import type { CheatEntry, RegionId } from '../../../shared/cheatTypes';
-import { api, fileUrl, readFile, type FileInfo, type System } from '../api';
+import { api, fileUrl, readFile, type FileInfo, type ClassicSystem } from '../api';
 import { validCheats } from '../components/cheats/values';
 import { engine } from './engine';
 import { scanner } from './scanner';
@@ -130,7 +130,7 @@ async function load(o: Owner) {
 }
 
 /** Points the list at a project or ROM. Call it whenever either changes, even with the panel closed. */
-export function openCheats(system: System, project?: string, romKey?: string) {
+export function openCheats(system: ClassicSystem, project?: string, romKey?: string) {
   const key = `${system}|${project ?? ''}|${project ? '' : (romKey ?? '')}`;
   if (owner?.key === key) return;
   owner = { key, storage: `wt.cheats.${key}`, project, fileReady: false };

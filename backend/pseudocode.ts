@@ -1,7 +1,7 @@
 // On-demand pseudocode: one function per request through rizin + rz-ghidra, cached on disk.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BUILDS, PROJECTS, run, safeJoin, TOOLS, type System } from './common';
+import { BUILDS, isClassic, PROJECTS, run, safeJoin, TOOLS, type ClassicSystem } from './common';
 
 export type Arch = 'thumb' | 'arm' | '6502';
 export type Fn = { address: number; name: string; arch: Arch };
@@ -14,7 +14,7 @@ const GBA_BASE = 0x08000000;
 
 // rz-ghidra ships no 65816 or SM83 language (its Z80 one decodes Game Boy opcodes wrongly),
 // so only NES can join GBA, as experimental.
-const ARCHES: Partial<Record<System, Arch[]>> = { gba: ['thumb', 'arm'], nes: ['6502'] };
+const ARCHES: Partial<Record<ClassicSystem, Arch[]>> ={ gba: ['thumb', 'arm'], nes: ['6502'] };
 
 const hex = (v: number) => v.toString(16).toUpperCase().padStart(v > 0xffff ? 8 : 4, '0');
 
@@ -22,9 +22,9 @@ function openProject(id: unknown) {
   if (typeof id !== 'string' || /[\\/]/.test(id)) throw new Error('Invalid project name');
   const dir = safeJoin(PROJECTS, id);
   if (!existsSync(join(dir, 'project.json'))) throw new Error('No such project');
-  const system = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).system as System;
-  const arches = ARCHES[system];
-  if (!arches) throw new Error(`Pseudocode is not available for ${String(system).toUpperCase()}: the bundled decompiler has no support for its processor`);
+  const system: string = JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).system;
+  const arches = isClassic(system) ? ARCHES[system] : undefined;
+  if (!isClassic(system) || !arches) throw new Error(`Pseudocode is not available for ${String(system).toUpperCase()}: the bundled decompiler has no support for its processor`);
   const file = join(dir, `original.${system}`);
   if (!existsSync(file)) throw new Error('Pseudocode needs the original ROM: import the ROM again to create a disassembled project');
   const rom = new Uint8Array(readFileSync(file));
@@ -32,7 +32,7 @@ function openProject(id: unknown) {
 }
 
 /** The window of CPU addresses that holds code, and the bytes that sit there. */
-function image(system: System, rom: Uint8Array): { base: number; end: number; bytes: Uint8Array } {
+function image(system: ClassicSystem, rom: Uint8Array): { base: number; end: number; bytes: Uint8Array } {
   if (system === 'gba') return { base: GBA_BASE, end: GBA_BASE + rom.length, bytes: rom };
   const start = 16 + (rom[6] & 4 ? 512 : 0);
   const prg = rom.subarray(start, start + rom[4] * 16384);
@@ -44,7 +44,7 @@ function image(system: System, rom: Uint8Array): { base: number; end: number; by
   return { base: 0x8000, end: 0x10000, bytes };
 }
 
-function scan(system: System, rom: Uint8Array): Fn[] {
+function scan(system: ClassicSystem, rom: Uint8Array): Fn[] {
   const found = new Map<number, Arch>();
   const { base, end, bytes } = image(system, rom);
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -73,7 +73,7 @@ function scan(system: System, rom: Uint8Array): Fn[] {
 }
 
 const scanned = new Map<string, Fn[]>();
-function functions(dir: string, system: System, rom: Uint8Array): Fn[] {
+function functions(dir: string, system: ClassicSystem, rom: Uint8Array): Fn[] {
   const listed = join(dir, 'functions.json');
   if (existsSync(listed)) {
     const list = JSON.parse(readFileSync(listed, 'utf8')) as Fn[];
@@ -114,7 +114,7 @@ function prune() {
   for (const { n } of old) rmSync(join(CACHE, n), { force: true });
 }
 
-async function decompileOne(key: string, system: System, rom: Uint8Array, address: number, arch: Arch): Promise<PseudocodeResult> {
+async function decompileOne(key: string, system: ClassicSystem, rom: Uint8Array, address: number, arch: Arch): Promise<PseudocodeResult> {
   const done = (code: string, cached: boolean): PseudocodeResult => ({ status: 'ok', code, cached, experimental: arch === '6502', address, arch });
   const file = join(CACHE, `${key}.c`);
   if (existsSync(file)) {

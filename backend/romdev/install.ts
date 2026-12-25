@@ -1,16 +1,17 @@
-// Installs or updates romdevtools inside toolchain/romdev, keeping only what the five consoles need.
+// Installs or updates romdevtools inside toolchain/romdev, keeping only what the supported consoles need.
 // CLI (used by setup.ps1 -Romdev): bun backend/romdev/install.ts [--force]
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import type { Log } from '../common';
 import { installedVersion, kill, romdevEnv, spawnRomdev, whileStopped } from './manager';
 import { ROMDEV_DIR, ROMDEV_VERSION } from './types';
 
-// Cores and toolchains for other consoles. Verified against 0.182.0: all five consoles still build.
+// Cores and toolchains for consoles the proxy refuses. N64 keeps its core and MIPS toolchain.
+// PS1 shares the MIPS toolchain but its core (beetle-psx-hw) is pruned and the proxy refuses it.
 export const PRUNE = [
   'core-beetle-psx-hw', 'core-bluemsx', 'core-fake08', 'core-gametank', 'core-geargrafx', 'core-gpgx',
-  'core-handy', 'core-parallel-n64', 'core-prosystem', 'core-s32core', 'core-vice', 'platform-atari2600',
-  'platform-sync32', 'toolchain-m68k-gcc', 'toolchain-mips-gcc', 'toolchain-decomp-gcc', 'xgm2',
+  'core-handy', 'core-prosystem', 'core-s32core', 'core-vice', 'platform-atari2600',
+  'platform-sync32', 'toolchain-m68k-gcc', 'toolchain-decomp-gcc', 'xgm2',
   'rabbitizer', 'spimdisasm', 'pycparser',
 ].map((p) => `romdev-${p}`);
 
@@ -24,6 +25,11 @@ export function prune(dir: string) {
   mkdirSync(stub, { recursive: true });
   writeFileSync(join(stub, 'package.json'), '{ "name": "romdev-toolchain-m68k-gcc", "version": "0.0.0-stub", "type": "module", "main": "index.js" }\n');
   writeFileSync(join(stub, 'index.js'), "export const finalizeGenesisRom = () => { throw new Error('Genesis is not supported by WebTendoCompiler'); };\n");
+
+  // Upstream finds the GL cores' .wasm folder by "/" only, so on Windows N64 looks in the current directory.
+  const loader = join(dir, 'node_modules', 'romdev-core-host', 'coreLoader.js');
+  if (existsSync(loader))
+    writeFileSync(loader, readFileSync(loader, 'utf8').replace('wasmPath.lastIndexOf("/") + 1', 'Math.max(wasmPath.lastIndexOf("/"), wasmPath.lastIndexOf("\\\\")) + 1'));
 }
 
 async function bunInstall(dir: string, log: Log) {
@@ -37,6 +43,45 @@ async function bunInstall(dir: string, log: Log) {
   };
   await Promise.all([pipe(proc.stdout), pipe(proc.stderr)]);
   if ((await proc.exited) !== 0) throw new Error('Download failed (are you online?)');
+  await addGraphics(dir, log);
+}
+
+// native-gles fetches its Windows binary from a package script, which we don't run. N64 rendering needs it.
+// SHA-256 of gles.node-v<version>-win32-x64.tar.gz on github.com/monteslu/native-gles.
+const GLES: Record<string, string> = {
+  '0.6.1': '4ea3f2ca2a37319333a38a9b82bfe52aaaf0f1e823d0ea96ac45b802d3597694',
+  '0.7.4': '00558a667ea276a5eb954a173d6fb299140e8840c6b4465453dffd2685f1540a',
+};
+
+/** Puts gles.node and its ANGLE DLLs into every installed native-gles. A failure only warns: 2D consoles don't need them. */
+export async function addGraphics(dir: string, log: Log, get: (url: string) => Promise<Response> = fetch) {
+  if (process.platform !== 'win32' || process.arch !== 'x64') return;
+  const modules = join(dir, 'node_modules');
+  for (const pattern of ['native-gles/package.json', '*/node_modules/native-gles/package.json']) {
+    for (const found of new Bun.Glob(pattern).scanSync({ cwd: modules })) {
+      const pkg = join(modules, dirname(found));
+      try {
+        const { version } = await Bun.file(join(modules, found)).json();
+        if (!GLES[version]) throw new Error(`no checksum for native-gles ${version}`);
+        const r = await get(`https://github.com/monteslu/native-gles/releases/download/v${version}/gles.node-v${version}-win32-x64.tar.gz`);
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        if (new Bun.CryptoHasher('sha256').update(bytes).digest('hex') !== GLES[version]) throw new Error('checksum mismatch');
+        const dist = join(pkg, 'dist');
+        const archive = join(pkg, 'gles.tar.gz');
+        await Bun.write(archive, bytes);
+        rmSync(dist, { recursive: true, force: true });
+        mkdirSync(dist);
+        // Windows' own tar: a Git or MSYS tar earlier on PATH misreads drive letters.
+        const tar = Bun.spawnSync([join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe'), '-xzf', archive, '-C', dist]);
+        rmSync(archive, { force: true });
+        if (tar.exitCode !== 0) throw new Error('could not unpack');
+        log(`Added graphics files for native-gles ${version}`);
+      } catch (e) {
+        log(`N64 will build but not run: ${(e as Error).message}`, 'err');
+      }
+    }
+  }
 }
 
 const freePort = () => {
@@ -83,7 +128,8 @@ export async function installRomdev(version: string, log: Log, dir = ROMDEV_DIR,
     prune(staging);
     log('Checking that it starts');
     await health(staging, version);
-    writeFileSync(join(staging, 'installed.json'), JSON.stringify({ version }) + '\n');
+    // `pruned` lets a later CLI run notice when the prune list changed (for example, N64 packages added back).
+    writeFileSync(join(staging, 'installed.json'), JSON.stringify({ version, pruned: PRUNE }) + '\n');
 
     const swap = async () => {
       mkdirSync(dir, { recursive: true });
@@ -120,7 +166,8 @@ export async function installRomdev(version: string, log: Log, dir = ROMDEV_DIR,
 
 if (import.meta.main) {
   const marker = await Bun.file(join(ROMDEV_DIR, 'installed.json')).json().catch(() => null);
-  if (!process.argv.includes('--force') && marker?.version && installedVersion() === marker.version) {
+  const sameLayout = JSON.stringify(marker?.pruned) === JSON.stringify(PRUNE);
+  if (!process.argv.includes('--force') && marker?.version && installedVersion() === marker.version && sameLayout) {
     console.log(`[skip] romdev ${marker.version} already installed`);
   } else {
     await installRomdev(ROMDEV_VERSION, (line) => console.log(`  ${line}`));

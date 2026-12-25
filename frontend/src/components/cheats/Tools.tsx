@@ -4,14 +4,14 @@ import { useRef, useState } from 'react';
 import { decode, encode, formatsFor } from '../../../../shared/cheatCodes';
 import { parseCheats, toCht, toJson, toText } from '../../../../shared/cheatFiles';
 import type { CheatEntry, CheatFormat, Width } from '../../../../shared/cheatTypes';
-import type { System } from '../../api';
+import type { ClassicSystem } from '../../api';
 import { engine } from '../../cheats/engine';
 import { newId, updateCheats, useCheatStore } from '../../cheats/store';
 import { hex, maxOf, parseValue, validCheats } from './values';
 
 const EXPORTS = [['cht', 'RetroArch .cht', toCht], ['txt', 'Plain text', toText], ['json', 'JSON', toJson]] as const;
 
-export function Tools({ system, name }: { system: System; name: string }) {
+export function Tools({ system, name }: { system: ClassicSystem; name: string }) {
   const { cheats } = useCheatStore();
   const formats = formatsFor(system) as { id: CheatFormat; label: string }[];
   const [chosen, setFormat] = useState<CheatFormat>(formats[0].id);
@@ -98,7 +98,7 @@ export function Tools({ system, name }: { system: System; name: string }) {
     }
   };
 
-  const exportAs = (ext: string, make: (list: CheatEntry[], system: System) => string) => attempt(() => {
+  const exportAs = (ext: string, make: (list: CheatEntry[], system: ClassicSystem) => string) => attempt(() => {
     const url = URL.createObjectURL(new Blob([make(cheats, system)], { type: 'text/plain' }));
     const link = Object.assign(document.createElement('a'), { href: url, download: `${name}.${ext}` });
     link.click();

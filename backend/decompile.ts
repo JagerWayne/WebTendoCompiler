@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
 import { decodeTile, tileBytes, tileColours, type TileFormat } from '../shared/tiles';
-import { BUILDS, PROJECTS, requireTool, ROOT, ROM_EXT, run, type Log, type System } from './common';
+import { BUILDS, CLASSIC, PROJECTS, requireTool, ROOT, ROM_EXT, run, type ClassicSystem, type Log } from './common';
 import { compile, gbaChecksum } from './compile';
 import { disasmGba } from './disasm-gba';
 import { disasmSnes } from './disasm-snes';
 
-export type Header = { system: System; fields: Record<string, string | number | boolean> };
+export type Header = { system: ClassicSystem; fields: Record<string, string | number | boolean> };
 
 const ascii = (b: Uint8Array) => String.fromCharCode(...b).replace(/[^\x20-\x7e]/g, '').trim();
 const kb = (n: number) => `${n / 1024} KB`;
@@ -89,7 +89,7 @@ export function parseRom(rom: Uint8Array, name: string): Header {
       },
     };
   }
-  throw bad(`no recognised ${Object.values(ROM_EXT).join('/')} header`);
+  throw bad(`no recognised ${CLASSIC.map((s) => ROM_EXT[s]).join('/')} header`);
 }
 
 function chunk(type: string, data: Buffer): Buffer {
@@ -158,7 +158,7 @@ async function disasmNes(rom: Uint8Array, dir: string, log: Log) {
   return { graphics: chr.length ? chr : rom.subarray(prgStart), format: '2bpp-nes' as const };
 }
 
-async function disasmGb(rom: Uint8Array, dir: string, system: System, log: Log) {
+async function disasmGb(rom: Uint8Array, dir: string, system: ClassicSystem, log: Log) {
   requireTool(system);
   const python = join(ROOT, 'runtime', 'python', 'python.exe');
   writeFileSync(join(dir, 'original.bin'), rom);
