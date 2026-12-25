@@ -1,0 +1,44 @@
+@import 'tailwindcss';
+
+/* Theme tokens: change colours here. */
+@theme {
+  --color-base: #0f1117;
+  --color-panel: #171a22;
+  --color-raised: #212531;
+  --color-line: #2d3240;
+  --color-ink: #e6e8ee;
+  --color-muted: #9aa1b2;
+  --color-accent: #7c9cff;
+  --color-ok: #4ade80;
+  --color-warn: #fbbf24;
+  --color-bad: #f87171;
+}
+
+html { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body { @apply bg-base text-ink text-sm antialiased; overscroll-behavior: none; }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+
+@layer components {
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-raised px-3 py-1.5 font-medium transition-colors duration-150 hover:border-accent disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply border-accent bg-accent text-base hover:brightness-110; }
+  .field { @apply rounded-md border border-line bg-base px-2 py-1.5; }
+  .panel { @apply flex min-h-0 min-w-0 flex-col bg-panel; }
+  .panel-title { @apply flex items-center justify-between gap-2 border-b border-line px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted; }
+  .tab { @apply border-b-2 border-transparent px-3 py-2 font-medium text-muted transition-colors aria-selected:border-accent aria-selected:text-ink; }
+}
+
+.cm-editor { height: 100%; font-size: 13px; }
+
+/* Wide screens: resizable columns. Narrow screens: one tab at a time. */
+.workspace { display: grid; min-height: 0; grid-template-columns: var(--left) 6px minmax(0, 1fr) 6px var(--right); grid-template-rows: minmax(0, 1fr); }
+@media (max-width: 1023px) {
+  .workspace { display: flex; flex-direction: column; }
+  .workspace > * { flex: 1; min-height: 0; }
+  .workspace > [role='separator'] { display: none; }
+  .workspace [data-hidden='true'] { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

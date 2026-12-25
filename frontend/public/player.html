@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- connect-src 'self' keeps the emulator from calling its public CDN. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' blob: 'unsafe-eval' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:" />
+    <title>Player</title>
+    <style>html, body, #box { margin: 0; width: 100%; height: 100%; background: #000; overflow: hidden; }</style>
+  </head>
+  <body>
+    <div id="box"><div id="game"></div></div>
+    <script src="player.js"></script>
+  </body>
+</html>
