@@ -7,8 +7,7 @@ export const ROMDEV_VERSION = '0.182.0'; // verified with the five classic conso
 export const ROMDEV_PORT = Number(process.env.ROMDEV_PORT ?? 7331);
 /** Every Nintendo console romdev 0.182.0 can build. NDS is its on-demand plugin, fetched by the installer. */
 export const CONSOLES: readonly System[] = ['nes', 'snes', 'gb', 'gbc', 'gba', 'n64', 'nds'];
-export const GENRES = ['platformer', 'shmup', 'puzzle', 'sports', 'racing'] as const;
-export type Genre = (typeof GENRES)[number];
+export { GENRES, type Genre } from '../../shared/genres';
 
 /** GET /api/romdev/status; also returned by POST /api/romdev/{start,stop,restart}. */
 export type RomdevStatus = { installed: boolean; version?: string; running: boolean; port: number; error?: string };

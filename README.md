@@ -283,7 +283,8 @@ The robot button in the header opens the AI panel:
 - **Start / Stop / Restart** romdev, with its status and endpoint.
 - **Copy** or **Write** an `opencode.jsonc` for the current project.
 - **Launch OpenCode** in the project folder (from this PC only).
-- **New Game with AI**: platformer, shmup, puzzle, sports or racing starter for any of the seven consoles,
+- **New Game with AI**: pick any of the seven consoles and a game type (platformer, shmup, puzzle, sports, racing,
+  adventure, beat em up, fighting, endless runner, rpg, maze or tower defense; the extra types start from the closest starter),
   with a prompt saved as `AI_PROMPT.md`.
 - **Update check** for romdev, with one-click update.
 

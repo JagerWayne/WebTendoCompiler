@@ -56,6 +56,9 @@ try {
   check('project files written', JSON.parse(readFileSync(join(dir, 'project.json'), 'utf8')).toolchain === 'romdev'
     && existsSync(join(dir, 'AI_PROMPT.md')) && readFileSync(join(dir, 'opencode.jsonc'), 'utf8').includes(`?project=${name}`));
   check('no token in config', !/token|authorization/i.test(readFileSync(join(dir, 'opencode.jsonc'), 'utf8')));
+  const other = await post('new', { name: `${name}-x`, system: 'nes', genre: 'adventure' });
+  check('extra game type starts from the closest starter', other.status === 200 && calls.at(-1)!.example === 'nes/platformer' && other.body.prompt.includes('adventure game'));
+  rmSync(`${dir}-x`, { recursive: true, force: true });
   check('never overwrites a project', (await post('new', { name, system: 'gbc', genre: 'shmup' })).status === 409);
 
   const statusUrl = new URL(`http://localhost/api/opencode/status?project=${name}`);

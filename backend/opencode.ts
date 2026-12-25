@@ -3,7 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { PROJECTS, ROM_EXT, safeJoin, type System } from './common';
-import { CONSOLES, GENRES, type NewGame, type OpencodeConfig, type OpencodeStatus } from './romdev/types';
+import { CONSOLES, GENRES, type Genre, type NewGame, type OpencodeConfig, type OpencodeStatus } from './romdev/types';
 
 export const SERVER_NAME = 'webtendo-romdev';
 // The only prompt that reaches a command line. The user's text stays in the file.
@@ -107,7 +107,7 @@ export function buildPrompt(o: { name: string; system: System; genre: string; id
   const dir = o.dir.replaceAll('\\', '/');
   return `# ${o.name}: a ${o.system.toUpperCase()} ${o.genre} game
 
-This folder already holds a working ${o.system} ${o.genre} starter. Turn it into the game described below.
+This folder already holds a working ${o.system} ${GENRES[o.genre as Genre]} starter. Turn it into the ${o.genre} game described below.
 
 ## The game
 ${o.idea || `An original ${o.genre}. Use your own characters, art, levels and music.`}
@@ -128,7 +128,7 @@ const creating = new Set<string>();
 async function newGame(body: Json, appPort: number, call: Call): Promise<NewGame> {
   const { name, system, genre, idea = '' } = body;
   if (!CONSOLES.includes(system)) throw new HttpError('Choose NES, SNES, GB, GBC, GBA, N64 or DS', 400);
-  if (!(GENRES as readonly string[]).includes(genre)) throw new HttpError('Unknown genre', 400);
+  if (!Object.hasOwn(GENRES, genre)) throw new HttpError('Unknown genre', 400);
   if (typeof idea !== 'string' || idea.length > 4000) throw new HttpError('The idea must be text of at most 4000 characters', 400);
   const dir = projectDir(name, false);
   const key = dir.toLowerCase();
@@ -136,7 +136,7 @@ async function newGame(body: Json, appPort: number, call: Call): Promise<NewGame
   creating.add(key);
   try {
     mkdirSync(PROJECTS, { recursive: true });
-    const fork = await call('examples', { op: 'fork', example: `${system}/${genre}`, name, path: dir.replaceAll('\\', '/') });
+    const fork = await call('examples', { op: 'fork', example: `${system}/${GENRES[genre as Genre]}`, name, path: dir.replaceAll('\\', '/') });
     if (!fork.ok || !existsSync(dir)) {
       // It did not exist before this request, so a half-made copy is ours to remove.
       rmSync(dir, { recursive: true, force: true });

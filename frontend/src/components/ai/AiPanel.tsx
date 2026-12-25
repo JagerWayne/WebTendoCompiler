@@ -1,7 +1,7 @@
 import { Copy, FileDown, Play, RotateCw, Sparkles, Square, SquareTerminal, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { GENRES, type Genre, type NewGame, type OpencodeConfig, type OpencodeStatus, type RomdevStatus } from './types';
-import { api, post, type System } from '../../api';
+import { api, post, PLATFORMS, SYSTEMS, type System } from '../../api';
 import { UpdateBadge } from './UpdateBadge';
 
 type Props = {
@@ -22,6 +22,8 @@ export function AiPanel({ system, project, onCreated, onClose }: Props) {
   const [smallContext, setSmallContext] = useState(false);
   const [config, setConfig] = useState('');
   const [genre, setGenre] = useState<Genre>('platformer');
+  const [target, setTarget] = useState(system);
+  const [created, setCreated] = useState('');
   const [name, setName] = useState('');
   const [idea, setIdea] = useState('');
   const [prompt, setPrompt] = useState('');
@@ -86,12 +88,16 @@ export function AiPanel({ system, project, onCreated, onClose }: Props) {
 
   const create = (e: FormEvent) => {
     e.preventDefault();
+    setCreated('');
     void act(async () => {
-      const r = await post<NewGame>('opencode/new', { name: name.trim(), system, genre, idea });
+      if (!romdev?.running) {
+        const started = await post<RomdevStatus>('romdev/start');
+        if (started.error) throw new Error(started.error);
+      }
+      const r = await post<NewGame>('opencode/new', { name: name.trim(), system: target, genre, idea });
       setPrompt(r.prompt);
-      setName('');
+      setCreated(`Created ${r.project}. The prompt is saved in ${r.promptFile}.`);
       onCreated(r.project);
-      return `Created ${r.project}. The prompt is saved in ${r.promptFile}.`;
     });
   };
 
@@ -107,8 +113,36 @@ export function AiPanel({ system, project, onCreated, onClose }: Props) {
       </div>
       <div className="flex flex-col gap-4 p-4">
         <UpdateBadge />
-        {error && <p role="alert" className="text-bad">{error}</p>}
         <p role="status" className="break-all text-muted empty:hidden">{note}</p>
+
+        <form className="flex flex-col gap-2 border-b border-line pb-4" onSubmit={create}>
+          <h3 className="font-semibold">New game with AI</h3>
+          <input className="field w-full" aria-label="Project name" placeholder="Project name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
+          <div className="flex flex-wrap gap-2">
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+              Console
+              <select className="field flex-1" value={target} onChange={(e) => setTarget(e.target.value as System)}>
+                {SYSTEMS.map((s) => <option key={s} value={s}>{PLATFORMS[s].label}</option>)}
+              </select>
+            </label>
+            <label className="flex min-w-0 flex-1 items-center gap-2 text-xs">
+              Game type
+              <select className="field flex-1" value={genre} onChange={(e) => setGenre(e.target.value as Genre)}>
+                {Object.keys(GENRES).map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </label>
+          </div>
+          <textarea className="field h-20" aria-label="Game idea" placeholder="Describe your game (optional)" maxLength={4000} value={idea} onChange={(e) => setIdea(e.target.value)} />
+          <button className="btn btn-primary self-start" disabled={busy || !romdev?.installed}><Sparkles size={14} /> {busy ? 'Working…' : 'Create game'}</button>
+          {error && <p role="alert" className="text-bad">{error}</p>}
+          <p role="status" className="text-muted empty:hidden">{created}</p>
+          {prompt && (
+            <>
+              <textarea readOnly aria-label="Starter prompt" className="field h-32 font-mono text-xs" value={prompt} />
+              <button type="button" className="btn self-start" onClick={async () => setNote(await copy(prompt))}><Copy size={14} /> Copy prompt</button>
+            </>
+          )}
+        </form>
 
         <section aria-label="romdev server" className="flex flex-col gap-2">
           <p>
@@ -149,24 +183,6 @@ export function AiPanel({ system, project, onCreated, onClose }: Props) {
           {config && <textarea readOnly aria-label="opencode.jsonc contents" className="field h-32 w-full font-mono text-xs" value={config} />}
         </section>
 
-        <form className="flex flex-col gap-2 border-t border-line pt-3" onSubmit={create}>
-          <h3 className="font-semibold">New {system.toUpperCase()} game with AI</h3>
-          <div className="flex flex-wrap gap-2">
-            <input className="field min-w-0 flex-1" aria-label="Project name" placeholder="Project name" required maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
-            <select className="field" aria-label="Genre" value={genre} onChange={(e) => setGenre(e.target.value as Genre)}>
-              {GENRES.map((g) => <option key={g} value={g}>{g}</option>)}
-            </select>
-          </div>
-          <textarea className="field h-20" aria-label="Game idea" placeholder="Describe your game (optional)" maxLength={4000} value={idea} onChange={(e) => setIdea(e.target.value)} />
-          <button className="btn btn-primary self-start" disabled={busy || !running}><Sparkles size={14} /> Create game</button>
-          {!running && <p className="text-xs text-muted">Start romdev first.</p>}
-          {prompt && (
-            <>
-              <textarea readOnly aria-label="Starter prompt" className="field h-32 font-mono text-xs" value={prompt} />
-              <button type="button" className="btn self-start" onClick={async () => setNote(await copy(prompt))}><Copy size={14} /> Copy prompt</button>
-            </>
-          )}
-        </form>
       </div>
     </dialog>
   );
