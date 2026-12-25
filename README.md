@@ -1,10 +1,81 @@
 # WebTendoCompiler
 
-A portable retro console IDE for Windows: write, build, take apart and play NES, SNES, Game Boy,
-Game Boy Color and Game Boy Advance games in the browser. Everything stays inside this folder:
-no system PATH, registry or AppData changes.
+A portable retro console IDE for Windows. Write, build, take apart, play, cheat on and AI-assist games for
+**NES, SNES, Game Boy, Game Boy Color and Game Boy Advance**, all in the browser.
 
-## Start
+Every tool, cache and project stays inside this folder. Nothing is installed system-wide: no changes to
+`PATH`, the registry or AppData. Delete the folder and it is gone.
+
+[MIT license](LICENSE)
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Setup options](#setup-options)
+- [Starting and stopping](#starting-and-stopping)
+- [Using the IDE](#using-the-ide)
+- [Building games](#building-games)
+- [Decompiling and disassembling ROMs](#decompiling-and-disassembling-roms)
+- [Opcode Helper](#opcode-helper)
+- [Memory, cheats and the cheat library](#memory-cheats-and-the-cheat-library)
+- [Phone access over LAN](#phone-access-over-lan)
+- [AI agents: romdev and OpenCode](#ai-agents-romdev-and-opencode)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Configuration](#configuration)
+- [HTTP API](#http-api)
+- [Security model](#security-model)
+- [Project layout](#project-layout)
+- [Development and testing](#development-and-testing)
+- [Updating](#updating)
+- [Troubleshooting](#troubleshooting)
+- [Limits](#limits)
+- [Licenses and legal](#licenses-and-legal)
+
+## Features
+
+| Area | What you get |
+|---|---|
+| Editor | CodeMirror 6 with assembly and C highlighting, autosave, click-to-jump build errors |
+| Build & Play | One click or Ctrl+Enter: save, build, run in the built-in emulator |
+| Emulator | Self-hosted EmulatorJS (fceumm, snes9x, gambatte, mGBA), on-screen controls for touch |
+| Decompiler | Drop a ROM to get an editable project that rebuilds, with a byte-identical check |
+| Pseudocode | On-demand, per-function, for GBA (NES experimental) |
+| Opcode Helper | Hover and docked reference for 6502, 65816, SM83 and ARM7TDMI |
+| Inspector | ROM header, bank usage, tiles, and the running game's memory |
+| Cheats | Memory search, freeze and poke, code converter, import/export, downloadable library |
+| Phone access | Optional, PIN protected, with QR code |
+| AI agents | Optional romdev MCP tools and OpenCode integration, limited to the five consoles |
+
+### Console support
+
+| Console | Languages | Build tools | Core |
+|---|---|---|---|
+| NES | 6502 assembly | cc65 (`ca65`, `ld65`) | fceumm |
+| SNES | 65816 assembly | cc65 in 65816 mode | snes9x |
+| Game Boy / Color | SM83 assembly, or C with `-GBDK` | RGBDS 1.0.4, or GBDK-2020 4.6.0 | gambatte |
+| Game Boy Advance | C and ARM/Thumb assembly | Arm GNU GCC 15.2.1 | mGBA |
+
+AI-created projects use romdev's own toolchains instead (see [AI agents](#ai-agents-romdev-and-opencode)).
+
+## Requirements
+
+- Windows 10 or 11, 64-bit, with the built-in `curl.exe`, `tar.exe` and PowerShell.
+- An internet connection for setup. The app runs offline afterwards.
+- A current browser (Edge, Chrome or Firefox).
+- Disk space: about 500 MB for the five consoles. The optional parts add up to about 700 MB more.
+- For **Launch OpenCode** only: the [OpenCode](https://opencode.ai) CLI, installed separately.
+
+## Quick start
+
+```powershell
+git clone https://github.com/JagerWayne/WebTendoCompiler.git
+```
+
+```powershell
+cd WebTendoCompiler
+```
 
 ```powershell
 .\setup.bat
@@ -14,110 +85,333 @@ no system PATH, registry or AppData changes.
 .\start.bat
 ```
 
-`start.bat` opens http://localhost:4747 (set `PORT` to change it). `start-hidden.vbs` runs it with no
-console window; to start at sign-in, put a shortcut to it in `shell:startup`.
+`start.bat` opens <http://localhost:4747>. Pick a console at the top, choose **New project**, then
+**Build & Play**.
 
-`setup.bat` flags: `-NES -SNES -GB -GBA -Decompiler -GBDK -Cheats -Romdev -All`. With no console flag it installs
-all five consoles. Already installed tools are skipped.
+## Setup options
 
-| Optional flag | Adds |
+```powershell
+.\setup.bat -All
+```
+
+With no console flag, setup installs all five consoles and none of the optional parts. Already installed
+tools are skipped, and the frontend is rebuilt each run.
+
+| Flag | Installs |
 |---|---|
-| `-Decompiler` | Pseudocode (GBA; NES experimental) |
+| `-NES` `-SNES` `-GB` `-GBA` | Tools for that console only (`-GB` covers Game Boy and Color) |
 | `-GBDK` | C for Game Boy and Game Boy Color (GBDK-2020) |
-| `-Romdev` | romdev (MCP tools for AI agents) in `toolchain/romdev/`, cut down to the five consoles |
-| `-Cheats` | The libretro cheat pack in `cheats/` (about 39 MB download). Add `-Force` to refresh it. |
+| `-Decompiler` | Rizin + rz-ghidra for pseudocode (about 140 MB) |
+| `-Cheats` | The libretro cheat pack, five consoles only (about 40 MB download) |
+| `-Romdev` | romdev MCP server for AI agents (about 330 MB) |
+| `-All` | Everything above |
+| `-Force` | With `-Cheats` or `-Romdev`: download and install again |
+| `-NoFrontend` | Skip rebuilding the web app |
 
-## Phone access (LAN)
+### What gets downloaded
+
+| Part | Version | Checksum verified |
+|---|---|---|
+| Bun (server, package manager, Vite) | 1.5.0 | yes |
+| EmulatorJS and its four cores | 4.2.3 | no |
+| cc65 | latest snapshot | no (none published) |
+| RGBDS | 1.0.4 | yes |
+| mgbdis, embeddable Python, pypng | 3.0, 3.15.3, 0.20220715 | pypng only |
+| GBDK-2020 | 4.6.0 | yes |
+| Arm GNU GCC (xPack) | 15.2.1 | yes |
+| Rizin + rz-ghidra (from the Cutter bundle) | Cutter 2.5.0 | yes |
+| romdevtools | 0.182.0 | lockfile |
+| Libretro cheat pack | rolling | no |
+
+## Starting and stopping
+
+| File | Does |
+|---|---|
+| `start.bat` | Runs the server and opens the browser. `--no-open` skips the browser, `--lan` enables phone access. |
+| `start-lan.bat` | Same as `start.bat --lan` |
+| `start-hidden.vbs` | Runs with no console window. Put a shortcut in `shell:startup` to start at sign-in. |
+
+Use the header buttons to **Restart** or **Stop** the server. If the frontend or Bun is missing,
+`start.bat` runs setup first.
+
+## Using the IDE
+
+- **Console tabs** switch between NES, SNES, GB, GBC and GBA, and open that console's project.
+- **Files** lists the current project. Add, import, delete files and projects there.
+- **Editor** autosaves. Click an error's `file:line` in the log to jump to it.
+- **Emulator** plays the last build or any ROM you drop. The gamepad, restart, full screen and stop
+  buttons sit above it.
+- **Log / Inspector / Cheats** share the lower right panel.
+- **Advanced** adds compiler and linker flags, a side-by-side file view or pseudocode, and tile viewers.
+- On narrow screens the panels become a bottom navigation bar.
+
+If a file changes on disk while it is open (an AI agent, another editor), a clean editor reloads it. With
+unsaved edits you are asked to **Load the disk version** or **Keep mine**.
+
+## Building games
+
+Each project is a folder under `projects/`, created from a starter in `templates/`. Linker scripts
+(`*.cfg`, `*.ld`) are ordinary project files you can edit.
+
+`project.json` holds the project's settings:
+
+| Field | Meaning |
+|---|---|
+| `system` | `nes`, `snes`, `gb`, `gbc` or `gba` (required) |
+| `toolchain` | `gbdk` for C on GB/GBC, or `romdev` for AI-created projects |
+| `sources` | Optional list of source files to build |
+| `tiles` | Optional tile viewer format |
+
+### Extra flags
+
+In **Advanced** mode you can add compile and link flags. Quotes work as in a shell, but no shell ever runs.
+Only an allowed list is accepted: defines, include folders inside the project, warnings, optimisation and
+debug switches, and a checked subset of the `-Wl,`, `-Wa,` and GBDK `-W…` pass-throughs. Response files,
+plugin loading and paths outside the project are refused, with the reason shown next to the box.
+
+The last 30 builds are kept in `builds/`.
+
+## Decompiling and disassembling ROMs
+
+Drop a `.nes`, `.sfc`, `.smc`, `.gb`, `.gbc` or `.gba` file anywhere. The app creates a project, rebuilds it
+and tells you whether the result matches the original byte for byte.
+
+| Console | Output |
+|---|---|
+| NES | 6502 source (da65) with header and linker config |
+| SNES | Recursive-descent 65816, one file per bank, including large and ExHiROM layouts |
+| GB / GBC | RGBDS source from mgbdis |
+| GBA | Assemblable ARM/Thumb in chunked files, data files and a linker script |
+
+Code is followed from known entry points. Anything not proven to be code stays as data, so the project
+still rebuilds exactly.
+
+**Pseudocode** (Advanced, needs `-Decompiler`): switch from Assembly to Pseudocode, then pick a function.
+Results are generated one function at a time and cached. GBA is supported; NES is experimental.
+
+## Opcode Helper
+
+Hover an instruction in a `.s`, `.asm` or `.inc` file for a short card, or click it to fill the panel under
+the editor. The panel shows syntax, addressing modes, encoding, length, cycles and affected flags, and can
+be searched. Datasets cover 6502, 65816, SM83 and ARM7TDMI, plus assembler directives. Encodings and
+lengths are checked against the assemblers; cycle counts and flags are hand-written and not independently
+checked.
+
+## Memory, cheats and the cheat library
+
+### Live memory
+
+**Inspector > Memory** shows bank usage, ROM bytes and the running game's WRAM, SRAM, HRAM, VRAM and OAM
+(whichever the console has).
+
+### Finding a value
+
+1. Start a game and open the **Cheats** tab.
+2. Type the number you see and press **Search**, or **I don't know the number**.
+3. Change it in the game, then narrow: *It went up*, *It went down*, *It changed*, *Same as before*, or enter
+   the new number.
+4. Repeat until few results remain, then add one to the cheat list and switch it on.
+
+**Advanced** adds 8/16/32-bit sizes, signed values, byte order, hex input, region selection, more
+comparisons and a raw poke. Each cheat can **Freeze**, **Write Once** or write **Conditionally**. Lists are
+saved in the project's `cheats.json`.
+
+### Code formats
+
+| Console | Formats |
+|---|---|
+| NES, SNES | Game Genie, Pro Action Replay, raw |
+| GB, GBC | Game Genie, GameShark, raw |
+| GBA | GameShark / Action Replay v1-v2, Action Replay v3, CodeBreaker, raw |
+
+Import and export RetroArch `.cht`, plain text and JSON.
+
+### Cheat library
+
+Install with `setup.bat -Cheats`, or use **Cheat Library** in the Cheats tab. Search by title and region,
+preview, then import selected codes or all of them. When a loaded ROM's name matches a file, a suggestion
+appears. Imported cheats start switched off.
+
+## Phone access over LAN
 
 ```powershell
 .\start-lan.bat
 ```
 
-The console window shows the address and a 6-digit PIN; the phone button in the app header shows a QR
-code. If Windows Firewall asks about `bun.exe`, allow private networks only. Traffic is plain HTTP, and
-a paired phone can build and write projects on this PC, so use a network you trust. `--lan` or a
-`HOST` environment variable do the same; without them only this PC can connect.
+The console window shows the address and a 6-digit PIN, and the phone button in the header shows a QR code.
+If Windows Firewall asks about `bun.exe`, allow private networks only.
 
-## What gets installed
+Traffic is plain HTTP. A paired phone can build and write projects on your PC, so use this only on a network
+you trust. Without `--lan` (or a `HOST` variable) only this PC can connect.
 
-| Part | Version | Checksum verified |
+## AI agents: romdev and OpenCode
+
+Install with:
+
+```powershell
+.\setup.bat -Romdev
+```
+
+The robot button in the header opens the AI panel:
+
+- **Start / Stop / Restart** romdev, with its status and endpoint.
+- **Copy** or **Write** an `opencode.jsonc` for the current project.
+- **Launch OpenCode** in the project folder (from this PC only).
+- **New Game with AI**: platformer, shmup, puzzle, sports or racing starter for any of the five consoles,
+  with a prompt saved as `AI_PROMPT.md`.
+- **Update check** for romdev, with one-click update.
+
+Other MCP clients on this PC can use the same endpoint:
+
+```
+http://127.0.0.1:4747/api/mcp/romdev?project=<project name>
+```
+
+Without `?project=` any of the five consoles is allowed; with it, only that project's console. The endpoint
+rejects other platforms, unknown tools, tools that run arbitrary code, and file paths outside `projects/`.
+All paths sent to it must be absolute.
+
+An update installs into a staging folder and keeps the previous copy in `toolchain/romdev.previous`
+(about 330 MB).
+
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| Ctrl+Enter | Build & Play |
+| Ctrl+S | Save |
+| Alt+T | Toggle opcode hover cards |
+| Alt+P | Toggle the opcode panel |
+| Escape | Close a card or clear the opcode search |
+| Arrows, Home, End | Resize panels when a divider has focus |
+| Enter | Run or continue a cheat search from its value box |
+
+## Configuration
+
+| Variable | Default | Meaning |
 |---|---|---|
-| Bun (server, package manager, Vite) | 1.5.0 | yes |
-| EmulatorJS (fceumm, snes9x, gambatte, mGBA cores) | 4.2.3 | no |
-| cc65 (NES; SNES in 65816 mode) | latest snapshot | no (none published) |
-| RGBDS, mgbdis, embeddable Python, pypng | 1.0.4, 3.0, 3.15.3, 0.20220715 | RGBDS and pypng |
-| Arm GNU GCC (xPack), for GBA | 15.2.1 | yes |
-| Rizin + rz-ghidra, from the Cutter bundle (optional, about 140 MB) | Cutter 2.5.0 | yes |
-| GBDK-2020 (optional) | 4.6.0 | yes |
-| romdevtools (optional) | 0.182.0 | lockfile |
-| Libretro cheat pack (optional) | rolling | no |
+| `PORT` | `4747` | App server port |
+| `HOST` | `127.0.0.1` | Listen address. Anything else turns on LAN mode. |
+| `ROMDEV_PORT` | `7331`, or the next free port | Fixes romdev's internal port |
+| `WT_DECOMPILE_TIMEOUT` | `30000` | Pseudocode time limit, in milliseconds |
+| `WT_CHEATS_DIR` | `cheats/` | Cheat library location |
 
-## Using it
+## HTTP API
 
-- **Build & Play** (Ctrl+Enter) saves, builds and starts the emulator. Click an error's `file:line` to jump to it.
-- Drop a ROM anywhere to disassemble it into a new project. The app rebuilds it and tells you whether
-  the result is byte-identical.
-- **Advanced** adds compiler and linker flags, a side-by-side file view or on-demand pseudocode, and
-  tile viewers. Linker scripts (`*.cfg`, `*.ld`) are ordinary files in the project. Flags are split like a
-  shell would (quotes work) but no shell runs; only an allowed list is accepted.
-- **Inspector > Memory** shows bank usage, ROM bytes and the running game's RAM.
-- **Cheats**: search the game's memory (search, change the value in game, search again), freeze or poke
-  what you find, convert Game Genie, PAR, GameShark and CodeBreaker codes, and import or export `.cht`,
-  text and JSON. Lists are saved in the project's `cheats.json`.
-- **Cheat Library** (in the Cheats tab) searches the downloaded pack; a suggestion appears when a loaded
-  ROM's name matches a file.
-- **Opcode Helper**: hover an instruction for a short card, or click it to fill the panel under the editor.
-  Alt+T toggles the hover cards, Alt+P the panel, Escape closes a card. It covers `.s`, `.asm` and `.inc` files.
+The web app uses these. Requests that change anything need the session token (`x-wt-token`) from this PC, or
+a PIN session from another device.
 
-## AI agents (OpenCode)
+| Route | Purpose |
+|---|---|
+| `GET /api/health` | Status and installed tools |
+| `POST /api/server/restart`, `/stop` | Server lifecycle |
+| `POST /api/toolchain/install` | Install a console's tools |
+| `GET/POST /api/projects`, `/api/projects/<name>`, `/file?path=` | List, create, read, write, delete |
+| `POST /api/compile` | Build a project or sent files (streams the log) |
+| `POST /api/decompile` | Upload a ROM and create a project |
+| `GET /api/decompile/functions`, `POST /api/decompile/function` | Pseudocode |
+| `GET /api/cheats/status`, `/search`, `/match`, `/file` | Cheat library |
+| `POST /api/cheats/download`, `DELETE /api/cheats` | Download or remove the cheat pack |
+| `GET/POST /api/mcp/romdev` | Filtered MCP endpoint |
+| `GET /api/romdev/status`, `POST /api/romdev/start`, `/stop`, `/restart` | romdev process |
+| `GET /api/opencode/status`, `POST /api/opencode/config`, `/new`, `/launch` | OpenCode |
+| `GET /api/updates/check`, `POST /api/updates/romdev` | Versions and updates |
 
-The robot button in the header starts romdev, writes `opencode.jsonc` into the current project, launches
-OpenCode, or creates a new game from a romdev starter. Agents connect to
-`http://127.0.0.1:4747/api/mcp/romdev`, which only passes through NES, SNES, GB, GBC and GBA calls on files
-inside `projects/`. If port 7331 is taken it uses the next free one; `ROMDEV_PORT` fixes it to a port. The panel also checks for romdev updates; an update
-keeps the previous copy in `toolchain/romdev.previous` (about 330 MB).
+## Security model
 
-## Limits
+- The server listens on `127.0.0.1` unless you turn on LAN mode.
+- The `Host` header is checked (blocks DNS rebinding) and foreign `Origin` headers are refused.
+- From this PC, changes need the session token in `runtime/session-token`. From other devices, a PIN
+  session is required, with rate limiting on wrong guesses.
+- The MCP endpoint accepts local agents without the token, but never a request from another website.
+- File paths are confined to their folders. Builds run without a shell and with a time limit.
+- romdev's own port is bound to this PC and is **not** filtered: the five-console rule applies only to the
+  app's endpoint.
 
-- The five-console filter applies to the app's endpoint. romdev's own port is unfiltered to programs on this PC.
-- The filter checks platforms and file extensions, not ROM contents. It was not checked whether compiled
-  source can `#include` files from elsewhere on the PC.
+This is a local development tool. Do not expose it to the internet.
 
-- Disassembly follows code from known entry points. Code reached only through jump tables, or copied to
-  RAM, stays as data: it rebuilds exactly but cannot be edited as instructions.
-- In GBA disassembly, moving code is safe only for references shown as labels.
-- Pseudocode covers GBA, and NES experimentally. The bundled decompiler has no 65816 or SM83 support.
-  Projects imported before this version must be imported again to use it.
-- GBDK builds show no bank usage.
-- Live memory is located inside each core; a region that cannot be proven is searchable but cannot be
-  written. Opening Cheats or Live memory can briefly rewind the game while it locates blank memory.
-  NES and SNES video memory can be poked but not frozen by address.
-- Cores do not report rejected cheat codes. Disabling a NES code may not take effect until the game restarts.
-- In the cheat pack, many Game Boy Color entries are blank, banked GameShark codes the core ignores, or
-  Xploder codes, which are not supported.
-- Live memory, cheats, disassembly and the cheat library were tested with the starter games and made-up ROMs,
-  not commercial games.
-- Opcode Helper encodings and lengths are checked against the assemblers; cycle counts and flags are
-  hand-written and not checked against a second source.
+## Project layout
 
-## Layout and development
+```
+backend/      server, build and decompile pipelines, self-checks
+  romdev/     romdev installer, process manager and MCP filter
+frontend/     React + TypeScript + Vite + Tailwind app
+shared/       code used by both (cheat codes, flag rules, tiles, QR)
+templates/    starter games
+docs/         UI research notes
+setup.ps1     installer        start*.bat    launchers
+```
 
-`backend/` server and pipelines, `frontend/` React app, `shared/` code used by both,
-`templates/` starter games, `cheats/` the downloaded cheat pack, `projects/` your work, `builds/` the last 30 builds.
-UI research notes: [docs/UI_RESEARCH.md](docs/UI_RESEARCH.md).
+Created on your PC and not in git: `runtime/`, `toolchain/`, `projects/`, `builds/`, `cheats/`.
 
-Self-checks (`check.ts` builds and round-trips all five consoles; the others are `check-opcodes`,
-`check-flags`, `check-snes`, `check-gba`, `check-pseudocode`, `check-lan`, `check-cheats`, `check-scanner`,
-`check-bridge`, `check-cheatdb`, `check-romdev-proxy`, `check-updates` and `check-opencode`):
+## Development and testing
+
+Self-checks live in `backend/check*.ts`. Some need the matching tools installed.
 
 ```powershell
 .\runtime\bun\bun.exe backend\check.ts
 ```
 
-Frontend rebuild, from `frontend/`:
+| Script | Covers |
+|---|---|
+| `check` | Builds and round-trips all five consoles |
+| `check-opcodes`, `check-flags` | Opcode data, flag rules |
+| `check-snes`, `check-gba`, `check-pseudocode` | Disassembly and pseudocode |
+| `check-lan` | PIN, token and host rules |
+| `check-cheats`, `check-scanner`, `check-bridge`, `check-cheatdb` | Codes, search, memory, library |
+| `check-romdev-proxy`, `check-updates`, `check-opencode` | AI integration and updates |
+
+Rebuild the frontend from `frontend/`:
 
 ```powershell
 ..\runtime\bun\bun.exe --bun run build
 ```
 
-EmulatorJS is GPL-3.0; the other tools keep their own licences.
+## Updating
+
+```powershell
+git pull
+```
+
+```powershell
+.\setup.bat
+```
+
+Your projects are not tracked by git, so pulling does not touch them.
+
+## Troubleshooting
+
+| Problem | Try |
+|---|---|
+| "tools are not installed" | Run `setup.bat` with that console's flag, or press **Install now** |
+| Port 4747 is busy | Set `PORT` before running `start.bat` |
+| Phone cannot connect | Same Wi-Fi, use `start-lan.bat`, allow `bun.exe` on private networks |
+| "Frontend not built" | Run `setup.bat` |
+| AI panel says romdev is missing | `setup.bat -Romdev` |
+| OpenCode lists no MCP servers | Keep the app running and try again; the first call in a new project can come back empty |
+| Cheat search finds nothing | Turn on **Advanced** and include VRAM/OAM |
+| Download checksum mismatch | Run setup again; if it persists the publisher changed the file |
+
+## Limits
+
+- Code reached only through jump tables, or copied to RAM, disassembles as data.
+- In GBA disassembly, moving code is safe only for references shown as labels.
+- The bundled decompiler has no 65816 or SM83 support. GBDK builds show no bank usage.
+- Opening Cheats or live memory can briefly rewind the game while memory is located.
+- A memory region that cannot be located is searchable but not writable. NES and SNES video memory can be
+  poked but not frozen.
+- Emulator cores do not report rejected cheat codes. Turning off a NES code may need a game restart.
+- Many Game Boy Color codes in the libretro pack are blank or unsupported.
+- Not tested: commercial ROMs, a real phone, an AI agent building a complete game, a real romdev version
+  upgrade, or a clean-machine install from a fresh clone.
+
+## Licenses and legal
+
+The code in this repository is under the [MIT License](LICENSE).
+
+The tools that setup downloads are **not** covered by it and keep their own licenses, among them EmulatorJS
+(GPL-3.0), the emulator cores, cc65, RGBDS, GBDK, Arm GNU GCC, Rizin/Cutter (GPL), romdevtools (MIT, with
+GPL and LGPL components) and the libretro cheat database. Check them before redistributing a bundled copy.
+
+No games are included. Use ROMs you have the right to use. Nintendo, NES, Super Nintendo and Game Boy are
+trademarks of Nintendo; this project is not affiliated with or endorsed by Nintendo.
